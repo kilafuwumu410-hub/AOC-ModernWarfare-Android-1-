@@ -99,3 +99,45 @@ jobs:
             build/android-arm64/libaoc_unity_main_thread.so
           if-no-files-found: error
           retention-days: 7
+
+  hostprobe-candidate-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: NextBep/BepInEx.Android
+          ref: 9d35aae70b48b4f014202d80569e550e37d13e49
+          path: external/BepInEx.Android
+          lfs: true
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+      - name: Build public NextBep BepInEx framework (candidate reference)
+        run: dotnet build external/BepInEx.Android/BepInEx.sln --configuration Release_Unity
+      - name: Stage candidate framework references
+        shell: bash
+        run: |
+          set -euo pipefail
+          OUT="external/BepInEx.Android/bin/Unity.IL2CPP"
+          ROOT="$GITHUB_WORKSPACE/build/bepinex-candidate"
+          mkdir -p "$ROOT/core" "$ROOT/interop"
+          for name in BepInEx.Core.dll BepInEx.Unity.IL2CPP.dll Il2CppInterop.Runtime.dll; do
+            test -f "$OUT/$name"
+            cp "$OUT/$name" "$ROOT/core/$name"
+          done
+          UNITY_DLL="external/BepInEx.Android/Runtimes/Unity/BepInEx.Unity.IL2CPP/lib/UnityEngine.CoreModule.dll"
+          test -f "$UNITY_DLL"
+          cp "$UNITY_DLL" "$ROOT/interop/UnityEngine.CoreModule.dll"
+      - name: Compile AOC HostProbe against candidate framework references
+        env:
+          AOC_BEPINEX_DIR: ${{ github.workspace }}/build/bepinex-candidate
+        run: dotnet build src/AOC.ModernWarfare.HostProbe/AOC.ModernWarfare.HostProbe.csproj --configuration Release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: aoc-modern-warfare-0.3.13-hostprobe-candidate
+          path: |
+            src/AOC.ModernWarfare.HostProbe/bin/Release/net10.0/AOC.ModernWarfare.HostProbe.dll
+            src/AOC.ModernWarfare.Core/bin/Release/netstandard2.1/AOC.ModernWarfare.Core.dll
+          if-no-files-found: error
+          retention-days: 7
