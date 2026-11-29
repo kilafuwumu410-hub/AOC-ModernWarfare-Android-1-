@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using AOC.ModernWarfare;
 
 namespace AOC.ModernWarfare.HostProbe
@@ -49,7 +50,7 @@ namespace AOC.ModernWarfare.HostProbe
             }
             catch
             {
-                runtime.Dispose();
+                try { runtime.Dispose(); } catch { }
                 throw;
             }
         }
@@ -73,15 +74,15 @@ namespace AOC.ModernWarfare.HostProbe
                 " | Map nodes " + graphNodes;
 
             FrontlineSummary = BuildFrontlineSummary(snapshot);
-            string errors = string.Join(" | ", new[]
-            {
-                snapshot.GameDataError,
-                snapshot.TroopManagerError,
-                snapshot.TerritoryGraph?.ErrorSummary ?? string.Empty
-            });
-            ErrorSummary = string.IsNullOrWhiteSpace(errors.Replace("|", string.Empty).Trim())
-                ? string.Empty
-                : Limit(errors, 180);
+            var errorParts = new List<string>();
+            if (!string.IsNullOrWhiteSpace(snapshot.GameDataError))
+                errorParts.Add(snapshot.GameDataError);
+            if (!string.IsNullOrWhiteSpace(snapshot.TroopManagerError))
+                errorParts.Add(snapshot.TroopManagerError);
+            string graphErrors = snapshot.TerritoryGraph?.ErrorSummary ?? string.Empty;
+            if (!string.IsNullOrWhiteSpace(graphErrors) && graphErrors != "none")
+                errorParts.Add(graphErrors);
+            ErrorSummary = errorParts.Count == 0 ? string.Empty : Limit(string.Join(" | ", errorParts), 180);
             Status = snapshot.HasGameData || snapshot.HasTroopManager
                 ? (includeTerritoryGraph ? "LIVE_MAP_SNAPSHOT_CAPTURED" : "LIVE_GAME_SNAPSHOT_CAPTURED")
                 : "BRIDGE_READY_BUT_GAME_ROOT_UNAVAILABLE";
