@@ -15,7 +15,7 @@ The project advances through gated milestones. A later milestone must not be ena
 - Two complete relaunches succeed with the plugin enabled.
 - No background worker, native sidecar, IL2CPP bridge, or gameplay write is involved.
 
-Failure here blocks all native-loader work. Keep 0.3.18 SAFE MODE as a fallback.
+Failure here blocks all native-loader work. Keep 0.3.18 SAFE MODE as a fallback. CI build success is not device acceptance.
 
 ## Gate 2 — isolated native loader diagnostic (separate candidate)
 
@@ -30,20 +30,20 @@ Failure here blocks all native-loader work. Keep 0.3.18 SAFE MODE as a fallback.
 - A failed diagnostic must not be re-enabled automatically on the next launch.
 - Keep the managed-only build available as the recovery baseline.
 
-A managed exception can be reported by the plugin; a native segmentation fault may terminate the game process, so the manual trigger is an opt-in diagnostic, not a guarantee that every native failure can be caught safely.
+A managed exception can be reported by the plugin; a native segmentation fault may terminate the game process, so manual trigger is an opt-in diagnostic, not a guarantee that every native failure can be caught safely.
 
-## Gate 3 — live read-only game data
+## Gate 3 — live read-only game data and territory topology
 
-Read only after Gate 2 passes on-device.
+The user APK metadata audit has identified exact 4.5.2 names for NationBase, Nation, War, GameData, LandTile, TroopManager and WarBorder. See [AOC 4.5.2 metadata audit](AOC_4.5.2_METADATA_AUDIT_CN.md).
 
-1. Locate and validate the live GameData root.
-2. Validate Nation and War runtime types and participant fields.
-3. Capture TroopManager counters and collection types.
-4. Inspect Nation tile/occupied-tile/neighbour fields and the map's tile ownership and adjacency representation.
-5. Export a stable snapshot with IDs, type names, field types, counts and errors.
-6. Repeat snapshots while time advances and while wars/fronts change.
+The 0.3.20 branch adds a read-only LandTile graph reader:
+- verify runtime Nation.tiles and Nation.occupiedTiles element type before assuming List<LandTile>;
+- read tile ID from x/y, current owner ID from _owner and four neighbor references;
+- represent missing/null/unreadable edges as unknown;
+- reject pocket classification when list schemas fail or ownership conflicts;
+- retain country owned/occupied tile-list counts as geography metrics only.
 
-**Important:** TroopManager visual unit/march counts are render/transport object counts, not automatically a soldier headcount. Nation/War participant lists identify countries involved in a war, but do not by themselves provide manpower per country.
+**Static metadata does not prove the runtime generic element types or successful object reads.** This stage still requires the separate native diagnostic and on-device validation.
 
 ## Gate 4 — actual dynamic manpower display
 
@@ -51,30 +51,35 @@ Build a stable mapping from live game data to mod-side country and front IDs.
 
 - Identify a verified source for each country's actual troop/manpower value.
 - Aggregate all participating friendly countries and all participating enemy countries on each front.
-- Keep active troops, reserves, reinforcements, and visual troop objects as distinct values.
-- Update values from live game changes, not from a fabricated or fixed test dataset.
-- First release the HUD as read-only display. Confirm its values track live changes before altering gameplay.
+- Keep actual manpower, combat efficiency, owned tile counts, reinforcements and visual troop objects as distinct values.
+- TroopManager.unitsCount / marchersCount are global object counters, not per-country soldier counts.
+- Inspect WarBorder.unitsByTile runtime value type before using it for any per-front visual count.
+- First release the HUD as read-only display. Confirm values track live changes before altering gameplay.
 
 **Acceptance:** at least two multi-country wars show correct, changing side totals; totals reconcile with verified source fields and do not double-count a country.
 
+No per-country actual soldier count is currently verified.
+
 ## Gate 5 — real encirclement detection and pocket state
 
-Create the territory graph from the game's actual map objects.
+Use the actual LandTile owner and pright/pleft/pup/pdown references to construct the territory graph.
 
-- Resolve each tile/territory ID.
-- Resolve its owner nation.
-- Resolve adjacent tiles from the verified neighbour representation.
-- Determine the supply-connected component(s) from a verified supply/capital/core rule.
-- Classify a pocket as sealed only if all its exposed boundaries are hostile and no unknown/unowned edge remains.
+- A tile list must validate as List<LandTile> at runtime before capture.
+- Resolve every tile coordinate and current owner.
+- Resolve all four neighbor references.
+- Treat null, unowned, water/non-ownable, missing or unreadable edges as unknown, never as hostile.
+- Only a boundary whose owner belongs to the opposing participant list of the same War can count as hostile.
+- 0.3.20 offers a diagnostic heuristic that excludes the largest connected friendly land component. This is not yet a verified capital/supply graph.
+- Confirm the game's capital/supply root before promoting candidate detection to final encirclement status.
 - Track pocket membership across consecutive snapshots to avoid one-frame false positives.
 
-**Acceptance:** a test save with a manually created encirclement is detected; an open corridor is not classified as sealed; changes to borders update membership correctly.
+**Acceptance:** a test save with a manually created encirclement is detected; an open corridor, neutral edge or unknown edge is never classified as sealed; border changes update membership correctly.
 
 ## Gate 6 — in-game manpower attrition and pocket elimination
 
 The current Core layer contains pure simulations for daily deployment/recovery, combat losses and sealed-pocket attrition. It does not currently write those results into the game.
 
-The native bridge is read-only. Therefore actual game effects require a separately reviewed, version-specific integration path:
+The native bridge is read-only. Actual game effects require a separately reviewed, version-specific integration path:
 - identify a safe game API or method hook for troop/manpower changes;
 - validate method signatures, field ownership, object lifetime and main-thread requirements;
 - begin with a single reversible operation under an explicit opt-in switch;
@@ -89,12 +94,14 @@ Do not directly write raw IL2CPP object memory based only on field names or offs
 
 | Component | Current state |
 |---|---|
-| Multi-country manpower aggregation | Core simulation logic exists; no live game adapter |
+| Multi-country manpower aggregation | Core simulation logic exists; no verified live manpower source |
 | Reserve/deployment/loss model | Core simulation logic exists; not applied to game state |
-| Encirclement graph detector | Core algorithm exists; game map graph not yet connected |
-| Pocket attrition | Core simulation logic exists; no game-side troop loss |
-| GameData Nation/War reader | Source exists; native runtime and on-device schema validation are still gated |
-| TroopManager reader | Reads visual counters/collection descriptors; not per-country soldier headcount |
+| Nation / War reader | Source exists; native runtime and device schema validation still gated |
+| Nation tiles / occupiedTiles | 0.3.20 reader added; runtime collection type not yet device-verified |
+| LandTile graph | 0.3.20 read-only reader added; runtime read and topology validation pending |
+| Pocket candidate detector | Core graph algorithm and conservative unknown-boundary gates; live graph not tested |
+| TroopManager reader | Reads global visual counters/collection descriptors; not per-country soldier headcount |
+| WarBorder.unitsByTile | Metadata field found; runtime generic value type not verified |
 | Native bridge | Read-only API; no write API |
 | HUD/gameplay hooks | Not implemented |
 
