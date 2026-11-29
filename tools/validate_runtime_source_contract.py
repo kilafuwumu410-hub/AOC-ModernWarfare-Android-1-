@@ -87,6 +87,30 @@ checks["live country tile counts are not labelled manpower"] = (
     and "not a verified soldier headcount" in game_reader
 )
 
+
+# The target game's combat-efficiency rating is a separate force score, not a manpower field.
+frontline = read("src/AOC.ModernWarfare.Core/FrontlineOperationsEngine.cs")
+schema = read("src/AOC.ModernWarfare.Core/RuntimeSchemaValidator.cs")
+tests = read("tests/AOC.ModernWarfare.Core.Tests/Program.cs")
+checks["frontline stores combat-efficiency scores separately from manpower"] = (
+    "FriendlyCombatEfficiencyScore" in frontline and "EnemyCombatEfficiencyScore" in frontline
+)
+checks["war participants aggregate raw CE scores per side"] = (
+    "FriendlyCombatEfficiencyScore +=" in game_reader
+    and "EnemyCombatEfficiencyScore +=" in game_reader
+)
+checks["schema validates target CE and troop-visual method names"] = (
+    "GetDisplayCE" in schema and "DisplayCEtoInternal" in schema
+    and "CEToStep" in schema and "UpdateWarBorder" in schema
+)
+checks["CE and troop-visual game methods are not invoked by read-only reader"] = (
+    ".ModifyCE(" not in game_reader and ".IncreaseCE(" not in game_reader
+    and ".DecreaseCE(" not in game_reader and ".CEToStep(" not in game_reader
+)
+checks["multi-country raw CE aggregation has a behavior test"] = (
+    "multi-country raw combat-efficiency score is aggregated by war side" in tests
+)
+
 failed = [name for name, ok in checks.items() if not ok]
 for name, ok in checks.items():
     print(("PASS" if ok else "FAIL") + ": " + name)
