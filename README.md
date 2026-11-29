@@ -46,4 +46,9 @@ Keep IL2CPP access read-only until launcher compatibility, object roots, collect
 
 ## 0.3.15 native loading fix
 
-The 0.3.14 device screenshot confirmed the HostProbe plugin and Unity Update work, but the runtime failed while loading the sidecar from the Launcher plugin folder under shared storage. 0.3.15 now stages the ARM64 .so into the app-private Android code-cache directory (obtained from UnityPlayer.currentActivity.getCodeCacheDir(), with getCacheDir() fallback), verifies SHA-256, and only then calls NativeLibrary.Load. It refuses to dlopen directly from shared storage. This is a targeted fix candidate; it still requires on-device validation.
+The 0.3.15 device screenshot confirmed the HostProbe plugin and Unity Update work, but the runtime failed while loading the sidecar from the Launcher plugin folder under shared storage. 0.3.15 now stages the ARM64 .so into the app-private Android code-cache directory (obtained from UnityPlayer.currentActivity.getCodeCacheDir(), with getCacheDir() fallback), verifies SHA-256, and only then calls NativeLibrary.Load. It refuses to dlopen directly from shared storage. This is a targeted fix candidate; it still requires on-device validation.
+
+
+## 0.3.15 native loading fix
+
+The user's 0.3.14 device screenshot confirmed HostProbe and Unity Update work, but the native sidecar failed to load from the Launcher plugin folder under shared storage. 0.3.15 stages the ARM64 sidecar into the app-private Android code-cache directory obtained through UnityPlayer.currentActivity.getCodeCacheDir() (getCacheDir() fallback), verifies SHA-256, and loads only the staged private copy. This is a targeted candidate fix and still requires device validation.
