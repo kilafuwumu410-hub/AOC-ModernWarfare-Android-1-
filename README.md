@@ -8,7 +8,7 @@ Android MOD source project for **Ages of Conflict: World War Simulator**.
 - Inspected game version: 4.5.2 / version code 111
 - Unity: 6000.3.8f1
 - Runtime: IL2CPP, Android ARM64-v8a
-- User-reported loader: BepInEx Android Launcher v1.0.0-ci.2 (exact assembly compatibility is not yet verified)
+- User-reported loader: BepInEx Android Launcher v1.0.0-ci.2 (exact assembly ABI compatibility remains unverified)
 
 ## Gameplay systems
 
@@ -17,25 +17,27 @@ Android MOD source project for **Ages of Conflict: World War Simulator**.
 3. More gradual modern frontline operations influenced by supply, terrain, entrenchment and force ratios.
 4. Improved country AI, kept separate from the read-only runtime probe until validated.
 
-## Current integration status
+## Current integration status — 0.3.14 candidate
 
-- Core domain and simulation source imported.
-- Core .NET 10 Release build passed in GitHub Actions.
-- Core behavior tests pass **9/9**. The 0.3.14 HostProbe adds an in-game read-only diagnostic overlay.
-- Android NDK r27c builds three ARM64 libraries; each is ELF64/AArch64 with all PT_LOAD segments aligned to 16 KiB.
-- The compiled read-only runtime exports all 18 managed P/Invoke entrypoints.
-- HostProbe and Core DLLs compile successfully against a pinned public NextBep framework candidate; the CI uploaded a candidate artifact.
-- A candidate ZIP modpack has been assembled using modpack.json and a plugins/ directory.
+- Core .NET 10 Release build passed.
+- Core behavior tests pass 9/9.
+- Android NDK r27c built three ARM64 native libraries; all are ELF64/AArch64 and all PT_LOAD segments are 16 KiB aligned.
+- All 18 managed P/Invoke EntryPoints match the native sidecar exports.
+- HostProbe/Core candidate DLLs compiled against a pinned public NextBep framework candidate.
+- CI assembled the candidate modpack with modpack.json and the plugins/ directory.
+- HostProbe includes an in-game read-only diagnostics overlay. UnityEngine.GUI is resolved by reflection at runtime; the target APK metadata contains UnityEngine.IMGUIModule.dll and UnityEngine.GUI.
 
-See [0.3.14 status and remaining gates](docs/STATUS_0.3.14_CN.md), [candidate import instructions](docs/MODPACK_IMPORT_0.3.14_CN.md), and [the APK native export audit](docs/APK_NATIVE_EXPORT_AUDIT_0.3.14.json).
+Full successful CI run: [0.3.14 build and package](https://github.com/kilafuwumu410-hub/AOC-ModernWarfare-Android-1-/actions/runs/46235092751).
+
+See [0.3.14 status and remaining device gates](docs/STATUS_0.3.14_CN.md), [candidate import instructions](docs/MODPACK_IMPORT_0.3.14_CN.md), [APK native export audit](docs/APK_NATIVE_EXPORT_AUDIT_0.3.13.json), and [Unity IMGUI metadata audit](docs/UNITY_IMGUI_MODULE_AUDIT_0.3.14.json).
 
 ## Important remaining work
 
 This is not yet a device-verified release.
 
-- The candidate HostProbe DLL has **not** been verified against the exact BepInEx Android Launcher v1.0.0-ci.2 assemblies on the user's phone. The successful candidate build used a pinned public NextBep source checkout and a temporary upstream-only detour API adaptation.
-- No device log yet confirms PLUGIN_LOAD, UNITY_UPDATE_FIRST, READONLY_RUNTIME_READY, or [AOC-MW-LIVE-SNAPSHOT].
-- The live reader attempts to discover nation/war participants and TroopManager visual counters. It does not claim to read actual soldier headcount per country; visual objects are not manpower.
+- The candidate HostProbe DLL has not been verified against the exact BepInEx Android Launcher v1.0.0-ci.2 assemblies on the user's phone. The successful build uses a pinned public NextBep source checkout and a temporary upstream-only detour API adaptation.
+- No device screenshot confirms that PLUGIN_LOAD, Unity Update, READONLY_RUNTIME_READY or live GameData/TroopManager snapshot paths actually run.
+- The live reader attempts to discover Nation/War participants and TroopManager visual counters. It does not claim to read actual soldier headcount per country; visual objects are not manpower.
 - Encirclement attrition, casualties and strategic AI remain Core simulation logic. They are not yet connected to in-game map mutation or HUD.
 - Runtime binding remains fail-closed: no gameplay method calls and no game-state writes are enabled.
 
