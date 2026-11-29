@@ -13,6 +13,40 @@ internal static class Program
         else { Console.WriteLine("FAIL: " + name); _failed++; }
     }
 
+    private static TerritoryNode Node(string id, string owner)
+    {
+        return new TerritoryNode { Id = id, OwnerNationId = owner, IsLand = true, IsOwnable = true, IsCaptured = true };
+    }
+
+    private static Dictionary<string, TerritoryNode> BuildLivePocketMap(
+        string secondBoundaryOwner = "B",
+        bool unknownPocketEdge = false,
+        bool connectPocketToMainland = false)
+    {
+        var map = new Dictionary<string, TerritoryNode>(StringComparer.Ordinal)
+        {
+            ["main-1"] = Node("main-1", "A"),
+            ["main-2"] = Node("main-2", "A"),
+            ["main-3"] = Node("main-3", "A"),
+            ["pocket"] = Node("pocket", "A"),
+            ["enemy-1"] = Node("enemy-1", "B"),
+            ["enemy-2"] = Node("enemy-2", secondBoundaryOwner)
+        };
+        map["main-1"].Neighbors.Add("main-2");
+        map["main-2"].Neighbors.Add("main-1");
+        map["main-2"].Neighbors.Add("main-3");
+        map["main-3"].Neighbors.Add("main-2");
+        map["pocket"].Neighbors.Add("enemy-1");
+        map["pocket"].Neighbors.Add("enemy-2");
+        if (unknownPocketEdge) map["pocket"].HasUnknownBoundaryEdges = true;
+        if (connectPocketToMainland)
+        {
+            map["pocket"].Neighbors.Add("main-1");
+            map["main-1"].Neighbors.Add("pocket");
+        }
+        return map;
+    }
+
     private static void Main()
     {
         var nations = new List<NationState>
@@ -59,6 +93,23 @@ internal static class Program
         pockets = new EncirclementDetector().Detect(isolatedMap, "A");
         Check("disconnected hostile-surrounded territory is detected", pockets.Count == 1 && pockets[0].IsFullySealed);
         Check("pocket records enemy neighbors", pockets.Count == 1 && pockets[0].AdjacentEnemyNationIds.Count == 1 && pockets[0].AdjacentEnemyNationIds[0] == "B");
+
+        var liveDetector = new EncirclementDetector();
+        pockets = liveDetector.DetectFullySealedComponents(BuildLivePocketMap(), "A", new[] { "B" });
+        Check("live-map detector recognizes a smaller fully hostile-enclosed component",
+            pockets.Count == 1 && pockets[0].IsFullySealed && pockets[0].IsHeuristic);
+        pockets = liveDetector.DetectFullySealedComponents(BuildLivePocketMap(""), "A", new[] { "B" });
+        Check("unowned/neutral boundary blocks full encirclement",
+            pockets.Count == 1 && !pockets[0].IsFullySealed && pockets[0].UnknownBoundaryEdgeCount > 0);
+        pockets = liveDetector.DetectFullySealedComponents(BuildLivePocketMap("C"), "A", new[] { "B" });
+        Check("non-participant country boundary blocks full encirclement",
+            pockets.Count == 1 && !pockets[0].IsFullySealed);
+        pockets = liveDetector.DetectFullySealedComponents(BuildLivePocketMap(unknownPocketEdge: true), "A", new[] { "B" });
+        Check("unknown tile edge blocks full encirclement",
+            pockets.Count == 1 && !pockets[0].IsFullySealed && pockets[0].UnknownBoundaryEdgeCount > 0);
+        pockets = liveDetector.DetectFullySealedComponents(BuildLivePocketMap(connectPocketToMainland: true), "A", new[] { "B" });
+        Check("open land corridor reconnects the component to the mainland",
+            pockets.Count == 0);
 
         var engine = new FrontlineOperationsEngine();
         var sealedPocket = new PocketForceState { PocketId = "p1", NationId = "A", IsolatedActive = 1000, IsolatedReserve = 100, IsSealed = true };
