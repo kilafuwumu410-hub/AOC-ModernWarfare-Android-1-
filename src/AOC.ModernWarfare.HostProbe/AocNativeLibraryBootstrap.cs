@@ -110,31 +110,30 @@ namespace AOC.ModernWarfare.HostProbe
                     continue;
                 }
 
-                object?[] invokeArguments;
-                if (parameters.Length == 1)
-                {
-                    invokeArguments = new object?[] { argument };
-                }
-                else if (parameters.Length == 2 && parameters[1].ParameterType.IsArray)
-                {
-                    Type arrayType = parameters[1].ParameterType;
-                    Type elementType = arrayType.GetElementType() ?? typeof(object);
-                    invokeArguments = new object?[] { argument, Array.CreateInstance(elementType, 0) };
-                }
-                else
-                {
-                    rejected.Add(DescribeMethod(method) + " [unsupported parameter list]");
-                    continue;
-                }
-
                 try
                 {
                     MethodInfo closed = method.MakeGenericMethod(closedArguments);
+                    ParameterInfo[] closedParameters = closed.GetParameters();
+                    object?[] invokeArguments;
+                    if (closedParameters.Length == 1)
+                    {
+                        invokeArguments = new object?[] { argument };
+                    }
+                    else if (closedParameters.Length == 2 && closedParameters[1].ParameterType.IsArray)
+                    {
+                        Type elementType = closedParameters[1].ParameterType.GetElementType() ?? typeof(object);
+                        invokeArguments = new object?[] { argument, Array.CreateInstance(elementType, 0) };
+                    }
+                    else
+                    {
+                        rejected.Add(DescribeMethod(closed) + " [unsupported closed parameter list]");
+                        continue;
+                    }
                     return closed.Invoke(target, invokeArguments);
                 }
                 catch (ArgumentException ex)
                 {
-                    rejected.Add(DescribeMethod(method) + " [generic close failed: " + ex.Message + "]");
+                    rejected.Add(DescribeMethod(method) + " [generic close/invoke arguments failed: " + ex.Message + "]");
                 }
             }
 
