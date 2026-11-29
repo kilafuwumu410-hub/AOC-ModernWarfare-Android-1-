@@ -98,7 +98,7 @@ namespace AOC.ModernWarfare.HostProbe
                 float top = 36f;
                 float inner = width - 24f;
 
-                InvokeGui(_guiBoxMethod!, new Rect(left, top, width, 256f),
+                InvokeGui(_guiBoxMethod!, new Rect(left, top, width, 310f),
                     "AOC Modern Warfare 0.3.21 — MANUAL LIVE DIAGNOSTIC");
 
                 InvokeGui(_guiLabelMethod!, new Rect(left + 12f, top + 27f, inner, 22f),
@@ -110,29 +110,33 @@ namespace AOC.ModernWarfare.HostProbe
                 InvokeGui(_guiLabelMethod!, new Rect(left + 12f, top + 96f, inner, 36f),
                     Limit(_liveSession?.FrontlineSummary ?? "Frontline: waiting for read-only scan", 100));
                 InvokeGui(_guiLabelMethod!, new Rect(left + 12f, top + 132f, inner, 36f),
+                    Limit(_liveSession?.WarBorderSummary ?? "WarBorder: waiting", 120));
+                InvokeGui(_guiLabelMethod!, new Rect(left + 12f, top + 169f, inner, 42f),
+                    Limit(_liveSession?.PocketSummary ?? "Pocket check: waiting", 140));
+                InvokeGui(_guiLabelMethod!, new Rect(left + 12f, top + 212f, inner, 28f),
                     Limit(_liveSession?.ErrorSummary ?? string.Empty, 100));
-                InvokeGui(_guiLabelMethod!, new Rect(left + 12f, top + 171f, inner, 20f),
+                InvokeGui(_guiLabelMethod!, new Rect(left + 12f, top + 242f, inner, 20f),
                     "Frames: " + Time.frameCount + " | Updates: " + _updateCount);
 
                 if (_liveSession == null && !_diagnosticAttempted)
                 {
-                    if (InvokeGuiButton(_guiButtonMethod!, new Rect(left + 12f, top + 198f, inner, 42f),
+                    if (InvokeGuiButton(_guiButtonMethod!, new Rect(left + 12f, top + 267f, inner, 36f),
                         "START READ-ONLY DIAGNOSTIC"))
                         StartLiveDiagnostic();
                 }
                 else if (_liveSession != null && _liveSession.IsInitialized)
                 {
                     float half = (inner - 8f) / 2f;
-                    if (InvokeGuiButton(_guiButtonMethod!, new Rect(left + 12f, top + 198f, half, 42f),
+                    if (InvokeGuiButton(_guiButtonMethod!, new Rect(left + 12f, top + 267f, half, 36f),
                         "REFRESH GAME DATA"))
                         CaptureLiveSnapshot(false);
-                    if (InvokeGuiButton(_guiButtonMethod!, new Rect(left + 20f + half, top + 198f, half, 42f),
+                    if (InvokeGuiButton(_guiButtonMethod!, new Rect(left + 20f + half, top + 267f, half, 36f),
                         "SCAN MAP GRAPH"))
                         CaptureLiveSnapshot(true);
                 }
                 else
                 {
-                    InvokeGui(_guiLabelMethod!, new Rect(left + 12f, top + 198f, inner, 38f),
+                    InvokeGui(_guiLabelMethod!, new Rect(left + 12f, top + 267f, inner, 36f),
                         "Restart the game to retry after a failed native diagnostic.");
                 }
             }
