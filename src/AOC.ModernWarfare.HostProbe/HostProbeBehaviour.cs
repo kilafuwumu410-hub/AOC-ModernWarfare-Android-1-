@@ -17,7 +17,7 @@ namespace AOC.ModernWarfare.HostProbe
         private static int _dispatchCallbackThread;
         private static Il2CppReadOnlyRuntime? _liveRuntime;
         private static AocLiveSnapshotCoordinator? _snapshotCoordinator;
-        private bool _firstUpdateLogged;
+        private bool _firstUpdateLogged, _safeModeMarkerLogged;
         private int _firstUpdateThreadId, _previousUpdateThreadId, _lastReportedHeartbeat = -1, _lastLoggedDispatchState;
         private int _nextRuntimeAttemptFrame, _runtimeRetryDelayFrames = 120, _nextSnapshotFrame;
         private long _updateCount;
@@ -34,7 +34,7 @@ namespace AOC.ModernWarfare.HostProbe
         {
             _log = log ?? throw new ArgumentNullException(nameof(log));
             _pluginLoadThreadId = pluginLoadThreadId; _dispatcher = null; _liveRuntime = null; _snapshotCoordinator = null;
-            _overlayRuntimeStatus = "WAITING_FOR_UNITY_UPDATE"; _overlayLastError = "none";
+            _overlayRuntimeStatus = "SAFE_MODE_NATIVE_DISABLED"; _overlayLastError = "native bootstrap intentionally disabled after 0.3.17 startup crash";
             Interlocked.Exchange(ref _dispatchPostState, 0); Interlocked.Exchange(ref _dispatchCallbackThread, 0);
         }
         private void Awake()
@@ -60,8 +60,17 @@ namespace AOC.ModernWarfare.HostProbe
                 _log?.LogWarning(line); AocProbeFileTrace.Write(line); _previousUpdateThreadId = thread;
             }
             ReportSynchronizationContextResult(thread);
-            if (_liveRuntime == null && frame >= _nextRuntimeAttemptFrame) TryInitializeLiveRuntime(frame);
-            if (_snapshotCoordinator != null && frame >= _nextSnapshotFrame) { _nextSnapshotFrame = frame + 300; CaptureLiveSnapshot(); }
+            // 0.3.18 SAFE MODE: never stage or load the native sidecar during startup.
+            // The 0.3.17 candidate crashed before the main menu on the user's device.
+            // Keep the managed diagnostic component alive while isolating native bootstrap.
+            if (!_safeModeMarkerLogged)
+            {
+                _safeModeMarkerLogged = true;
+                const string safe = "[AOC-MW-SAFE-MODE] SAFE_MODE_NATIVE_DISABLED native_load=SKIPPED snapshot=SKIPPED";
+                _overlayRuntimeStatus = "SAFE_MODE_NATIVE_DISABLED";
+                _overlayLastError = "native loading disabled for startup stability";
+                _log?.LogWarning(safe); AocProbeFileTrace.Write(safe);
+            }
             int heartbeat = frame / 600;
             if (heartbeat > 0 && heartbeat != _lastReportedHeartbeat && frame % 600 == 0)
             {
