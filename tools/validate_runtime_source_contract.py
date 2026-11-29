@@ -33,7 +33,7 @@ host = (ROOT / "src/AOC.ModernWarfare.HostProbe/HostProbeBehaviour.cs").read_tex
 host_project = (ROOT / "src/AOC.ModernWarfare.HostProbe/AOC.ModernWarfare.HostProbe.csproj").read_text(encoding="utf-8")
 plugin = (ROOT / "src/AOC.ModernWarfare.HostProbe/HostProbePlugin.cs").read_text(encoding="utf-8")
 checks["in-game diagnostics overlay is compiled"] = "private void OnGUI()" in host
-checks["Unity IMGUI compile reference is declared"] = "UnityEngine.IMGUIModule.dll" in host_project
+checks["Unity IMGUI is resolved by reflection without compile-time reference"] = "UnityEngine.IMGUIModule" in host and "ResolveGuiMethods" in host and "UnityEngine.IMGUIModule.dll" not in host_project
 checks["HostProbe reports 0.3.14"] = 'PluginVersion = "0.3.14.0"' in plugin
 checks["native and managed build identity is 0.3.14"] = "AOCMW-0.3.14;abi=1" in (ROOT / "native/aoc_readonly_runtime.cpp").read_text(encoding="utf-8") and "AOCMW-0.3.14;abi=1" in (ROOT / "src/AOC.ModernWarfare.Core/Il2CppNativeBridge.cs").read_text(encoding="utf-8")
 for marker in ("UNITY_UPDATE_FIRST", "READONLY_RUNTIME_READY", "CaptureLiveSnapshot", "AOC-MW-LIVE-SNAPSHOT"):
