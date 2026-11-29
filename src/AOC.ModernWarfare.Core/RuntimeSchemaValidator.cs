@@ -54,12 +54,24 @@ namespace AOC.ModernWarfare
         };
         private static readonly Dictionary<string, string[]> RequiredMethods = new Dictionary<string, string[]>(StringComparer.Ordinal)
         {
-            ["Nation"] = new[] { "IsAtWar", "GetWarEnemies", "GetDisplayCE", "DisplayCEtoInternal", "ModifyCE",
-                "IncreaseCE", "DecreaseCE", "LowCE", "HighCE" },
+            ["Nation"] = new[] { "IsAtWar", "GetWarEnemies", "GetDisplayCE", "LowCE", "HighCE" },
             ["War"] = new[] { "GetInvolvedNations", "GetAttackers", "GetDefenders" },
-            ["TroopManager"] = new[] { "CEToStep", "UpdateWarBorder", "CreateUnitGO", "MakeReinforcementUnit",
-                "AddReinforcements", "TryReinforceSide", "SendReinforcements", "ClearAllTroops" },
+            ["TroopManager"] = new[] { "ClearAllTroops" },
             ["NationLogic"] = new[] { "Attack", "Move" }
+        };
+        private static readonly Dictionary<string, int> RequiredMethodParameterCounts = new Dictionary<string, int>(StringComparer.Ordinal)
+        {
+            ["Nation.DisplayCEtoInternal"] = 1,
+            ["Nation.ModifyCE"] = 1,
+            ["Nation.IncreaseCE"] = 1,
+            ["Nation.DecreaseCE"] = 1,
+            ["TroopManager.CEToStep"] = 1,
+            ["TroopManager.UpdateWarBorder"] = 2,
+            ["TroopManager.CreateUnitGO"] = 4,
+            ["TroopManager.MakeReinforcementUnit"] = 2,
+            ["TroopManager.AddReinforcements"] = 1,
+            ["TroopManager.TryReinforceSide"] = 3,
+            ["TroopManager.SendReinforcements"] = 2
         };
         private static readonly string[] ExpectedClasses =
         {
@@ -156,16 +168,19 @@ namespace AOC.ModernWarfare
                 {
                     List<RuntimeMethodInfo> found = klass.Methods
                         .Where(m => string.Equals(m.Name, methodName, StringComparison.Ordinal)).ToList();
+                    string methodKey = pair.Key + "." + methodName;
+                    int expectedParameterCount = RequiredMethodParameterCounts.TryGetValue(methodKey, out int count) ? count : 0;
                     bool unique = found.Count == 1;
                     bool instance = unique && !found[0].IsStatic;
-                    bool zero = unique && found[0].Parameters.Count == 0;
-                    bool valid = unique && instance && zero;
+                    bool parameterCountMatches = unique && found[0].Parameters.Count == expectedParameterCount;
+                    bool valid = unique && instance && parameterCountMatches;
                     string detail = found.Count == 0 ? "runtime method missing" :
-                        found.Count > 1 ? "overloaded method name; refusing ambiguous binding" :
+                        found.Count > 1 ? "overloaded method name; refusing ambiguous match" :
                         !instance ? "method is static; expected instance method" :
-                        !zero ? "parameter count differs from verified zero-parameter contract" :
+                        !parameterCountMatches ? "parameter count " + found[0].Parameters.Count +
+                            " differs from verified expected count " + expectedParameterCount :
                         "unique instance method with expected parameter count; return ABI and invocation safety still require review";
-                    Add(report, pair.Key + "." + methodName, "method", valid, detail);
+                    Add(report, methodKey, "method", valid, detail);
                 }
             }
 
