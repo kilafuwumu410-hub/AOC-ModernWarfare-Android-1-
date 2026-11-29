@@ -3,6 +3,15 @@ using System.Collections.Generic;
 namespace AOC.ModernWarfare
 {
     public static class AocTroopManagerRootKeys { public const string TroopManager = "AOC.TroopManager"; }
+
+    public sealed class AocWarBorderSnapshot
+    {
+        public string NationId { get; set; } = string.Empty;
+        public string EnemyNationId { get; set; } = string.Empty;
+        public string UnitsByTileRuntimeType { get; set; } = string.Empty;
+        public string Error { get; set; } = string.Empty;
+    }
+
     public sealed class AocTroopManagerSnapshot
     {
         public bool? TroopsEnabled { get; set; }
@@ -14,16 +23,22 @@ namespace AOC.ModernWarfare
         public string WarBordersRuntimeType { get; set; } = string.Empty;
         public string MovingUnitsRuntimeType { get; set; } = string.Empty;
         public string MarchesRuntimeType { get; set; } = string.Empty;
+        public int? WarBorderCollectionCount { get; set; }
         public int? MarchCollectionCount { get; set; }
         public int? MovingUnitCollectionCount { get; set; }
+        public List<AocWarBorderSnapshot> WarBorders { get; } = new List<AocWarBorderSnapshot>();
         public List<string> UnsupportedOrUnverifiedFields { get; } = new List<string>();
         public bool HasNativeTroopCounters => UnitsCount.HasValue && MarchersCount.HasValue;
     }
+
     public sealed class AocTroopManagerSnapshotReader
     {
         private readonly Il2CppReadOnlyRuntime _runtime;
         public AocTroopManagerSnapshotReader(Il2CppReadOnlyRuntime runtime) { _runtime = runtime ?? throw new ArgumentNullException(nameof(runtime)); }
-        public AocTroopManagerSnapshot CaptureFromScene() { using (Il2CppObjectHandle manager = _runtime.FindUniqueSceneObject("TroopManager")) return Capture(manager); }
+        public AocTroopManagerSnapshot CaptureFromScene()
+        {
+            using (Il2CppObjectHandle manager = _runtime.FindUniqueSceneObject("TroopManager")) return Capture(manager);
+        }
         public AocTroopManagerSnapshot CaptureFromUniqueStaticRoot(RuntimeInventory inventory)
         {
             using (Il2CppObjectHandle manager = AocStaticRootResolver.CaptureUniqueStaticRoot(_runtime, inventory, "TroopManager")) return Capture(manager);
@@ -48,10 +63,62 @@ namespace AOC.ModernWarfare
             s.WarBordersRuntimeType = ReadCollectionDescriptor(manager, "warBorders", s);
             s.MovingUnitsRuntimeType = ReadCollectionDescriptor(manager, "movingUnits", s);
             s.MarchesRuntimeType = ReadCollectionDescriptor(manager, "marches", s);
+            TryReadWarBorders(manager, s);
             TryReadKnownObjectList(manager, "marches", "March", s, v => s.MarchCollectionCount = v);
             TryReadKnownObjectList(manager, "movingUnits", "ReinforcementUnit", s, v => s.MovingUnitCollectionCount = v);
             return s;
         }
+
+        private void TryReadWarBorders(Il2CppObjectHandle manager, AocTroopManagerSnapshot snapshot)
+        {
+            string actual = snapshot.WarBordersRuntimeType;
+            string element = GetListElementType(actual);
+            if (!string.Equals(element, "WarBorder", StringComparison.Ordinal))
+            {
+                snapshot.UnsupportedOrUnverifiedFields.Add("warBorders not verified as List<WarBorder> (actual: " + actual + ")");
+                return;
+            }
+
+            Il2CppObjectHandle[] borders;
+            try { borders = _runtime.ReadObjectList(manager, "warBorders", "WarBorder"); }
+            catch (Exception ex)
+            {
+                snapshot.UnsupportedOrUnverifiedFields.Add("warBorders collection read failed: " + Describe(ex));
+                return;
+            }
+
+            try
+            {
+                snapshot.WarBorderCollectionCount = borders.Length;
+                for (int i = 0; i < borders.Length; i++)
+                {
+                    var record = new AocWarBorderSnapshot();
+                    snapshot.WarBorders.Add(record);
+                    try
+                    {
+                        using (Il2CppObjectHandle nation = _runtime.ReadObject(borders[i], "nation", "NationBase"))
+                            record.NationId = _runtime.ReadInt32(nation, "id").ToString(System.Globalization.CultureInfo.InvariantCulture);
+                        using (Il2CppObjectHandle enemy = _runtime.ReadObject(borders[i], "enemy", "NationBase"))
+                            record.EnemyNationId = _runtime.ReadInt32(enemy, "id").ToString(System.Globalization.CultureInfo.InvariantCulture);
+                        record.UnitsByTileRuntimeType = _runtime.GetFieldType(borders[i], "unitsByTile");
+                    }
+                    catch (Il2CppRuntimeException ex) when (ex.NativeStatus == 21)
+                    {
+                        record.Error = "war border participant reference is null";
+                    }
+                    catch (Exception ex)
+                    {
+                        record.Error = Describe(ex);
+                    }
+                }
+            }
+            finally
+            {
+                for (int i = 0; i < borders.Length; i++)
+                    if (borders[i] != null) borders[i].Dispose();
+            }
+        }
+
         private void ReadCounter(Il2CppObjectHandle owner, string name, AocTroopManagerSnapshot s, Action<int> assign)
         {
             string type = _runtime.GetFieldType(owner, name);
@@ -84,10 +151,12 @@ namespace AOC.ModernWarfare
         {
             if (string.IsNullOrWhiteSpace(type)) return string.Empty;
             int open = type.IndexOf('<'), close = type.LastIndexOf('>');
-            if (open < 0 || close <= open || (type.IndexOf("List`1", StringComparison.Ordinal) < 0 && type.IndexOf("List<", StringComparison.Ordinal) < 0)) return string.Empty;
+            if (open < 0 || close <= open || type.IndexOf("List", StringComparison.Ordinal) < 0) return string.Empty;
             string value = type.Substring(open + 1, close - open - 1).Trim();
             if (value.StartsWith("class ", StringComparison.Ordinal)) value = value.Substring(6).Trim();
-            int dot = value.LastIndexOf('.'); return dot >= 0 ? value.Substring(dot + 1) : value;
+            int dot = value.LastIndexOf('.');
+            return dot >= 0 ? value.Substring(dot + 1) : value;
         }
+        private static string Describe(Exception ex) => ex.GetType().FullName + ": " + ex.Message;
     }
 }
