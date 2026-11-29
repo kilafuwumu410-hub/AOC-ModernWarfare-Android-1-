@@ -6,6 +6,12 @@ on:
   pull_request:
     branches: ["main"]
 
+# Keep only the newest validation attempt for a branch/PR ref. This prevents
+# queued commits from consuming runners after a newer source revision exists.
+concurrency:
+  group: aocmw-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   core-build-and-contract:
     runs-on: ubuntu-latest
