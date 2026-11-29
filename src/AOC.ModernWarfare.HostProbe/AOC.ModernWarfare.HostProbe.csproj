@@ -15,7 +15,6 @@
     <UnityInteropDir Condition="'$(UnityInteropDir)' == ''">$(AOC_BEPINEX_DIR)/interop</UnityInteropDir>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../AOC.ModernWarfare.Core/AOC.ModernWarfare.Core.csproj" />
     <Reference Include="BepInEx.Core"><HintPath>$(BepInExCoreDir)/BepInEx.Core.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="BepInEx.Unity.IL2CPP"><HintPath>$(BepInExCoreDir)/BepInEx.Unity.IL2CPP.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="Il2CppInterop.Runtime"><HintPath>$(BepInExCoreDir)/Il2CppInterop.Runtime.dll</HintPath><Private>false</Private></Reference>
