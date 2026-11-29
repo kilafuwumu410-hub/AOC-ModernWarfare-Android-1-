@@ -56,6 +56,21 @@ internal static class Program
             new NationState { Id = "C", ActiveManpower = 800, ReserveManpower = 200 },
             new NationState { Id = "D", ActiveManpower = 250, ReserveManpower = 50 }
         };
+        var liveGame = new AocGameRuntimeSnapshot();
+        liveGame.Nations.Add(new AocRuntimeNation { NumericId = 1, Name = "A", CombatEfficiency = 35 });
+        liveGame.Nations.Add(new AocRuntimeNation { NumericId = 2, Name = "B", CombatEfficiency = 45 });
+        liveGame.Nations.Add(new AocRuntimeNation { NumericId = 3, Name = "C", CombatEfficiency = 20 });
+        liveGame.Nations.Add(new AocRuntimeNation { NumericId = 4, Name = "D", CombatEfficiency = 15 });
+        var liveWar = new AocRuntimeWar { SnapshotIndex = 0 };
+        liveWar.Attackers.AddRange(new[] { 1, 2 });
+        liveWar.Defenders.AddRange(new[] { 3, 4 });
+        liveGame.Wars.Add(liveWar);
+        List<FrontlineSector> liveSectors = liveGame.CreateWarParticipantSectors();
+        Check("multi-country raw combat-efficiency score is aggregated by war side",
+            liveSectors.Count == 1 &&
+            liveSectors[0].FriendlyCombatEfficiencyScore == 80 &&
+            liveSectors[0].EnemyCombatEfficiencyScore == 35);
+
         var aggregator = new FrontManpowerAggregator();
         FrontManpowerSummary summary = aggregator.Aggregate(nations,
             new[] { "A", "B" }, new[] { "C", "D" });
