@@ -38,6 +38,15 @@ PR：[#1 — AOC Modern Warfare 0.3.13 Core and read-only runtime integration](h
 
 Core 行为测试覆盖：多国前线兵力汇总、双方预备役分池、供应线连通区域不误判为包围圈、孤立敌占边界包围区检测、敌方邻接国识别、封闭口袋损耗、开放口袋不损耗、局部优势下攻击态势、兵力与补给不足时重组态势。
 
+### GitHub Actions HostProbe 候选编译
+
+- 固定公开 NextBep Android BepInEx 源码提交 `9d35aae70b48b4f014202d80569e550e37d13e49`，构建候选框架参考程序集。
+- 候选 checkout 仅在 CI 临时应用 detour-provider 方法签名适配，未改写仓库内用户 MOD 源码。
+- 补齐 `Il2Cppmscorlib.dll` 引用后，`AOC.ModernWarfare.HostProbe.csproj` Release 编译成功。
+- HostProbe 与 Core DLL 已上传为 CI artifact：`aoc-modern-warfare-0.3.13-hostprobe-candidate`。
+
+**兼容性界限：** 这是一个针对公开 NextBep 候选框架编译通过的 DLL，不等于已经用设备安装的 BepInEx Android Launcher `v1.0.0-ci.2` 的原始程序集编译。用户设备上的确切 BepInEx / Il2CppInterop API 版本仍未核验，不能据此宣称设备兼容。
+
 ### GitHub Actions Android ARM64 NDK 构建
 
 使用 Android NDK r27c（27.2.12479018）在 GitHub runner 上完成三个 ARM64 shared libraries 构建：
@@ -53,7 +62,14 @@ Core 行为测试覆盖：多国前线兵力汇总、双方预备役分池、供
 - 只读 runtime 导出了 managed bridge 所需 18 个 `aoc_rt_*` ABI 函数；与 Core 的 18 个 DllImport EntryPoint 逐项核对，18/18 匹配。
 - CI artifact 名称：`aoc-modern-warfare-0.3.13-arm64-native-ci`（临时保留 7 天）。
 
-这证明 Android ARM64 native 部分已经实际交叉编译并完成 ELF/导出符号核验。它仍不是完整 MOD 整合包。
+这证明 Android ARM64 native 部分已经实际交叉编译并完成 ELF/导出符号核验。
+
+### 候选 modpack 打包
+
+- 已将 HostProbe/Core 候选 DLL 与 `libaoc_readonly_runtime.so` 组装为 `AOC_ModernWarfare_0.3.13_Candidate_Modpack.zip`。
+- ZIP 具有 `modpack.json` 和 `plugins/` 层级，CRC 检查成功。
+- 包含的 sidecar 再次核验为 ELF64/AArch64，所有 LOAD 段均为 `0x4000` 对齐。
+- 此 ZIP 是候选兼容性测试包，不是已在设备上验证的发行包。
 
 ### 0.3.13 原始源码包中的本地回归
 
@@ -77,10 +93,10 @@ Core 行为测试覆盖：多国前线兵力汇总、双方预备役分池、供
 - 只读 runtime 需要的 42 个 IL2CPP 导出符号：42/42。
 - 该审计只验证 APK 库的 ELF/导出符号，不验证 MOD sidecar 已加载到游戏进程。
 
-## 尚未完成（不能标记为可安装/实机通过）
+## 尚未完成（不能标记为设备兼容/实机通过）
 
-1. HostProbe 项目依赖与你实际安装的 BepInEx Android Launcher `v1.0.0-ci.2` 匹配的 `BepInEx.Core.dll`、`BepInEx.Unity.IL2CPP.dll`、`Il2CppInterop.Runtime.dll` 和 `UnityEngine.CoreModule.dll`。这些引用 DLL 当前没有放入 CI，HostProbe 尚未完成真实 Launcher 参考程序集编译。
-2. 尚未生成 `AOC.ModernWarfare.HostProbe.dll` 或 launcher-ready modpack。
+1. HostProbe 已用公开 NextBep 候选框架编译成功，但尚未用设备实际安装的 BepInEx Android Launcher `v1.0.0-ci.2` 的原始程序集编译或验证。该版本的 `BepInEx.Core.dll`、`BepInEx.Unity.IL2CPP.dll`、`Il2CppInterop.Runtime.dll`、`UnityEngine.CoreModule.dll` 和 Il2Cppmscorlib 运行时配套关系仍待确认。
+2. 已生成候选 modpack ZIP，但它尚未在用户手机的 Launcher 中导入、激活或运行。
 3. 尚无目标手机上的 `PLUGIN_LOAD`、`UNITY_UPDATE_FIRST`、`READONLY_RUNTIME_READY` 或 `[AOC-MW-LIVE-SNAPSHOT]` 日志。
 4. Nation / War 实际对象、参战名单和 TroopManager 视觉单位数量仍未在游戏进程中得到设备端实测快照。
 5. 游戏中尚未确认存在可直接读取的每国实际士兵人数。本版读取到参战方身份，并将 TroopManager 视觉计数与人力模型分开；`combatEfficiency` 也只作为原始数值，不冒充士兵总数。
@@ -88,4 +104,4 @@ Core 行为测试覆盖：多国前线兵力汇总、双方预备役分池、供
 
 ## 下一道验收门槛
 
-取得精确 Launcher 引用程序集，编译 HostProbe 并检查 BepInEx 加载；随后把 ARM64 sidecar 与 DLL 组合成 modpack。在手机上验证插件加载、Unity 主线程标记和只读 live snapshot 后，再决定是否启用 HUD。游戏状态写入和 AI 自动操作在该验证之前保持关闭。
+下一步是将候选 ZIP 导入用户实际 Launcher，验证插件加载和日志。如果出现程序集绑定或初始化错误，必须换成 v1.0.0-ci.2 对应引用程序集重新编译；若通过，再验证 Unity 主线程标记和只读 live snapshot。只有取得设备日志后才考虑接 HUD。游戏状态写入和 AI 自动操作在该验证之前保持关闭。
