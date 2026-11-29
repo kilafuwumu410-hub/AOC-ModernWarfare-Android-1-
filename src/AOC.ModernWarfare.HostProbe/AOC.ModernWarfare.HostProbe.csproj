@@ -16,6 +16,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Remove="AocProbeFileTrace.cs" />
+    <Compile Remove="AocNativeLibraryBootstrap.cs" />
     <Reference Include="BepInEx.Core"><HintPath>$(BepInExCoreDir)/BepInEx.Core.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="BepInEx.Unity.IL2CPP"><HintPath>$(BepInExCoreDir)/BepInEx.Unity.IL2CPP.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="Il2CppInterop.Runtime"><HintPath>$(BepInExCoreDir)/Il2CppInterop.Runtime.dll</HintPath><Private>false</Private></Reference>
