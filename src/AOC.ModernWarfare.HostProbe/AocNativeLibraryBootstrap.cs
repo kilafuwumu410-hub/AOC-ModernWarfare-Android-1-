@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Runtime.InteropServices;
+using System.Reflection;
 using System.Security.Cryptography;
 using AOC.ModernWarfare;
 using UnityEngine;
