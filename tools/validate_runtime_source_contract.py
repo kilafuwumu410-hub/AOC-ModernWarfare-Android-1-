@@ -37,17 +37,16 @@ checks["Unity IMGUI is resolved by reflection without compile-time reference"] =
 checks["HostProbe reports 0.3.17"] = 'PluginVersion = "0.3.17.0"' in plugin
 bootstrap = (ROOT / "src/AOC.ModernWarfare.HostProbe/AocNativeLibraryBootstrap.cs").read_text(encoding="utf-8")
 checks["native sidecar stages to Unity internal temporary cache"] = "Application.temporaryCachePath" in bootstrap and "StagePrivateCopy" in bootstrap
-checks["native sidecar rejects shared-storage loading"] = "IsSharedStoragePath" in bootstrap and "refusing to dlopen a sidecar from shared storage" in bootstrap
 bootstrap = (ROOT / "src/AOC.ModernWarfare.HostProbe/AocNativeLibraryBootstrap.cs").read_text(encoding="utf-8")
 checks["native sidecar is staged into Android internal cache"] = "Application.temporaryCachePath" in bootstrap and "StagePrivateCopy" in bootstrap and "NativeLibrary.Load(_stagedRuntimePath)" not in bootstrap
-checks["native sidecar refuses shared-storage dlopen"] = "IsSharedStoragePath" in bootstrap and "Refusing to stage native code in shared storage" in bootstrap
-checks["AndroidJava generic Call reflection is removed"] = "AndroidJavaObject" not in bootstrap and "InvokeGeneric" not in bootstrap
-checks["cache path is restricted to target app internal storage"] = '"/data/"' in bootstrap and "com.JoySparkGames.AgesofConflict" in bootstrap
+checks["native sidecar refuses shared-storage loading"] = "IsSharedStoragePath" in bootstrap and "Refusing to stage native code in shared storage" in bootstrap
+checks["native cache path is restricted to target app internal storage"] = 'StartsWith("/data/"' in bootstrap and "com.JoySparkGames.AgesofConflict" in bootstrap
+checks["AndroidJavaObject reflection path is removed"] = "InvokeGeneric" not in bootstrap and "AndroidJavaObject.Call<T>" not in bootstrap
+checks["cache write probe is performed before staging"] = ".aocmw_cache_write_test" in bootstrap and "File.WriteAllText(probe" in bootstrap
 checks["native and managed build identity is 0.3.17"] = "AOCMW-0.3.17;abi=1" in (ROOT / "native/aoc_readonly_runtime.cpp").read_text(encoding="utf-8") and "AOCMW-0.3.17;abi=1" in (ROOT / "src/AOC.ModernWarfare.Core/Il2CppNativeBridge.cs").read_text(encoding="utf-8")
 for marker in ("UNITY_UPDATE_FIRST", "READONLY_RUNTIME_READY", "CaptureLiveSnapshot", "AOC-MW-LIVE-SNAPSHOT"):
     checks[f"HostProbe marker/flow: {marker}"] = marker in host
 
-checks["Unity AndroidJava generic overload resolver supports Unity 6 two-arity Call"] = "genericArguments.Length == 2" in bootstrap and 'closed.Invoke(target, invokeArguments)' in bootstrap
 checks["diagnostic overlay version is 0.3.17"] = 'AOC Modern Warfare 0.3.17 — DIAGNOSTICS' in (ROOT / "src/AOC.ModernWarfare.HostProbe/HostProbeBehaviour.cs").read_text(encoding="utf-8")
 
 failed = [name for name, ok in checks.items() if not ok]
