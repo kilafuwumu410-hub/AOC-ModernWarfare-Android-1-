@@ -3,7 +3,7 @@
 ## 本轮已导入到 GitHub 分支的源码
 
 分支：`integration/aocmw-0.3.12`  
-PR：[#1 — AOC Modern Warfare 0.3.13 core/runtime source import](https://github.com/kilafuwumu410-hub/AOC-ModernWarfare-Android-1-/pull/1)
+PR：[#1 — AOC Modern Warfare 0.3.13 Core and read-only runtime integration](https://github.com/kilafuwumu410-hub/AOC-ModernWarfare-Android-1-/pull/1)
 
 ### Core 逻辑与运行时层
 
@@ -23,22 +23,41 @@ PR：[#1 — AOC Modern Warfare 0.3.13 core/runtime source import](https://githu
 - native sidecar 动态库解析器、日志轮转与路径脱敏。
 - IL2CPP 导出符号探针。
 - Unity 主线程任务队列。
-- Android CMake ARM64 目标，带 16 KiB 最大/常规页对齐、RELRO 和立即绑定选项。
+- Android ARM64 NDK 构建目标，包含 16 KiB 最大/常规页对齐、RELRO 和立即绑定选项。
+- 该构建目标是 no-root 路径，不包含 Magisk/Zygisk loader。
 
 ## 已完成的自动验证
 
-### GitHub Actions（最新已验证提交）
+### GitHub Actions Core / 行为测试
 
 - Core `.NET 10` Release 编译：通过。
-- `native/aoc_readonly_runtime.cpp` C++17 syntax-only：通过。
-- `native/aoc_il2cpp_probe.cpp` C++17 syntax-only：通过。
-- `native/unity/aoc_unity_main_thread.cpp` C++17 syntax-only：通过。
+- Core 行为测试：**9/9** 通过。
+- C++17 syntax checks（只读 runtime / APK probe / Unity dispatcher）：通过。
 - 前线逻辑静态合同：7/7。
-- Host/Native runtime source contract：通过。
+- Host/Native runtime source-contract 检查：通过。
+
+Core 行为测试覆盖：多国前线兵力汇总、双方预备役分池、供应线连通区域不误判为包围圈、孤立敌占边界包围区检测、敌方邻接国识别、封闭口袋损耗、开放口袋不损耗、局部优势下攻击态势、兵力与补给不足时重组态势。
+
+### GitHub Actions Android ARM64 NDK 构建
+
+使用 Android NDK r27c（27.2.12479018）在 GitHub runner 上完成三个 ARM64 shared libraries 构建：
+
+- `libaoc_readonly_runtime.so`
+- `libaoc_il2cpp_probe.so`
+- `libaoc_unity_main_thread.so`
+
+构建后的 artifact 已下载并复核：
+
+- 三个文件均为 ELF64 / AArch64。
+- 每个 ELF 的所有 PT_LOAD segment 均为 `0x4000`（16 KiB）对齐。
+- 只读 runtime 导出了 managed bridge 所需 18 个 `aoc_rt_*` ABI 函数；与 Core 的 18 个 DllImport EntryPoint 逐项核对，18/18 匹配。
+- CI artifact 名称：`aoc-modern-warfare-0.3.13-arm64-native-ci`（临时保留 7 天）。
+
+这证明 Android ARM64 native 部分已经实际交叉编译并完成 ELF/导出符号核验。它仍不是完整 MOD 整合包。
 
 ### 0.3.13 原始源码包中的本地回归
 
-在本次导入前，对上传的完整 0.3.13 ZIP 原始源码执行：
+在导入前，对用户上传的完整 0.3.13 ZIP 原始源码执行：
 
 - native read-only runtime mock：42/42。
 - IL2CPP probe mock：7/7。
@@ -47,7 +66,7 @@ PR：[#1 — AOC Modern Warfare 0.3.13 core/runtime source import](https://githu
 - Unity main-thread dispatcher host test：通过。
 - Runtime binding gate、metadata schema、线程生命周期、live data discovery、bootstrap、release hardening 等脚本验证：全部通过。
 
-**重要范围说明：** 上述 42/42、7/7、18/18 是上传的原始 ZIP 源码包测试结果，不是 GitHub 当前分支重建版 native 文件的同一套 mock 回归结果。GitHub 分支当前执行的是 .NET Core 编译、C++ syntax-only 和 source-contract 检查。
+**范围说明：** 上述 42/42、7/7、18/18 是上传的原始 ZIP 源码包测试结果，不是 GitHub 当前重建分支副本执行的同一套完整 mock 回归。当前分支最新 CI 的验证项目是 Core build/behavior、C++ syntax 和 NDK ARM64 build/ELF check。
 
 ## APK 原生合同审计
 
@@ -56,16 +75,17 @@ PR：[#1 — AOC Modern Warfare 0.3.13 core/runtime source import](https://githu
 - ELF64 / AArch64 shared object。
 - 4 个 PT_LOAD 段按 16 KiB 对齐。
 - 只读 runtime 需要的 42 个 IL2CPP 导出符号：42/42。
-- 该审计只验证 APK 库的 ELF/导出符号，不验证 native sidecar 是否已加载到游戏进程。
+- 该审计只验证 APK 库的 ELF/导出符号，不验证 MOD sidecar 已加载到游戏进程。
 
-## 尚未完成（不能标记为已构建/已实机）
+## 尚未完成（不能标记为可安装/实机通过）
 
-1. HostProbe 项目依赖与你实际安装的 BepInEx Android Launcher `v1.0.0-ci.2` 匹配的 `BepInEx.Core.dll`、`BepInEx.Unity.IL2CPP.dll`、`Il2CppInterop.Runtime.dll` 和 `UnityEngine.CoreModule.dll`。这些引用当前没有放入 CI，HostProbe 尚未完成真实 Launcher 参考程序集编译。
-2. 当前本地环境没有 .NET 10 SDK、Android NDK r27c+ 和 Launcher 引用程序集；GitHub CI 只编译 game-independent Core 和执行 native syntax checks。
-3. 尚未生成可安装的 `AOC.ModernWarfare.HostProbe.dll`、`AOC.ModernWarfare.Core.dll` 对应 launcher-ready 发布包及 Android ARM64 `libaoc_readonly_runtime.so`。
-4. 尚无目标手机上的 `PLUGIN_LOAD`、`UNITY_UPDATE_FIRST`、`READONLY_RUNTIME_READY` 或 `[AOC-MW-LIVE-SNAPSHOT]` 日志。
-5. Nation / War 真实对象、参战名单、TroopManager 视觉单位数量仍未在游戏进程中得到实测快照。视觉单位计数不等同于真实士兵兵力。
+1. HostProbe 项目依赖与你实际安装的 BepInEx Android Launcher `v1.0.0-ci.2` 匹配的 `BepInEx.Core.dll`、`BepInEx.Unity.IL2CPP.dll`、`Il2CppInterop.Runtime.dll` 和 `UnityEngine.CoreModule.dll`。这些引用 DLL 当前没有放入 CI，HostProbe 尚未完成真实 Launcher 参考程序集编译。
+2. 尚未生成 `AOC.ModernWarfare.HostProbe.dll` 或 launcher-ready modpack。
+3. 尚无目标手机上的 `PLUGIN_LOAD`、`UNITY_UPDATE_FIRST`、`READONLY_RUNTIME_READY` 或 `[AOC-MW-LIVE-SNAPSHOT]` 日志。
+4. Nation / War 实际对象、参战名单和 TroopManager 视觉单位数量仍未在游戏进程中得到设备端实测快照。
+5. 游戏中尚未确认存在可直接读取的每国实际士兵人数。本版读取到参战方身份，并将 TroopManager 视觉计数与人力模型分开；`combatEfficiency` 也只作为原始数值，不冒充士兵总数。
+6. 包围圈地图图算法、兵力损耗和 AI 决策模型仍是 Core 模拟层，尚未连接到游戏地图状态写入或 HUD。当前 runtime binding gate 仍禁止游戏方法调用和游戏状态写入。
 
 ## 下一道验收门槛
 
-先获得精确 Launcher 引用程序集并完成 HostProbe 编译；再用 Android NDK 交叉编译 ARM64 sidecar、校验 ELF 页对齐和符号；最后在手机上通过 BepInEx 验证插件加载、Unity 主线程与只读 live snapshot。通过这些门槛之前，不启用任何游戏状态写入或 AI 自动操作。
+取得精确 Launcher 引用程序集，编译 HostProbe 并检查 BepInEx 加载；随后把 ARM64 sidecar 与 DLL 组合成 modpack。在手机上验证插件加载、Unity 主线程标记和只读 live snapshot 后，再决定是否启用 HUD。游戏状态写入和 AI 自动操作在该验证之前保持关闭。
