@@ -34,7 +34,7 @@ host_project = (ROOT / "src/AOC.ModernWarfare.HostProbe/AOC.ModernWarfare.HostPr
 plugin = (ROOT / "src/AOC.ModernWarfare.HostProbe/HostProbePlugin.cs").read_text(encoding="utf-8")
 checks["in-game diagnostics overlay is compiled"] = "private void OnGUI()" in host
 checks["Unity IMGUI is resolved by reflection without compile-time reference"] = "UnityEngine.IMGUIModule" in host and "ResolveGuiMethods" in host and "UnityEngine.IMGUIModule.dll" not in host_project
-checks["HostProbe reports 0.3.17"] = 'PluginVersion = "0.3.17.0"' in plugin
+checks["HostProbe reports 0.3.18"] = 'PluginVersion = "0.3.18.0"' in plugin
 bootstrap = (ROOT / "src/AOC.ModernWarfare.HostProbe/AocNativeLibraryBootstrap.cs").read_text(encoding="utf-8")
 checks["native sidecar stages to Unity internal temporary cache"] = "Application.temporaryCachePath" in bootstrap and "StagePrivateCopy" in bootstrap
 bootstrap = (ROOT / "src/AOC.ModernWarfare.HostProbe/AocNativeLibraryBootstrap.cs").read_text(encoding="utf-8")
@@ -47,7 +47,9 @@ checks["native and managed build identity is 0.3.17"] = "AOCMW-0.3.17;abi=1" in 
 for marker in ("UNITY_UPDATE_FIRST", "READONLY_RUNTIME_READY", "CaptureLiveSnapshot", "AOC-MW-LIVE-SNAPSHOT"):
     checks[f"HostProbe marker/flow: {marker}"] = marker in host
 
-checks["diagnostic overlay version is 0.3.17"] = 'AOC Modern Warfare 0.3.17 — DIAGNOSTICS' in (ROOT / "src/AOC.ModernWarfare.HostProbe/HostProbeBehaviour.cs").read_text(encoding="utf-8")
+checks["diagnostic overlay version is 0.3.18 SAFE MODE"] = 'AOC Modern Warfare 0.3.18 — SAFE MODE' in host
+checks["safe mode disables native bootstrap call site"] = "SAFE_MODE_NATIVE_DISABLED" in host and "TryInitializeLiveRuntime(frame)" not in host and "CaptureLiveSnapshot();" not in host
+checks["safe mode does not invoke native resolver"] = "AocNativeLibraryBootstrap.Configure(directory)" in host and "TryInitializeLiveRuntime(frame)" not in host
 
 failed = [name for name, ok in checks.items() if not ok]
 for name, ok in checks.items():
