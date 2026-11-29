@@ -9,7 +9,7 @@ namespace AOC.ModernWarfare.HostProbe
     {
         public const string PluginGuid = "com.aoc.modernwarfare.hostprobe";
         public const string PluginName = "AOC Modern Warfare Live Probe";
-        public const string PluginVersion = "0.3.14.0";
+        public const string PluginVersion = "0.3.15.0";
         public override void Load()
         {
             int loadThreadId = Environment.CurrentManagedThreadId;
