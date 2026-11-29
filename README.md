@@ -3,39 +3,43 @@
 Android MOD source project for Ages of Conflict: World War Simulator.
 
 ## Target environment
-- Package: com.JoySparkGames.AgesofConflict
+- Package: `com.JoySparkGames.AgesofConflict`
 - Game: 4.5.2 / version code 111
 - Unity: 6000.3.8f1
 - Runtime: IL2CPP, Android ARM64-v8a
 - User-reported loader: BepInEx Android Launcher v1.0.0-ci.2 (exact ABI compatibility remains unverified)
 
-## Gameplay systems in development
-1. Dynamic manpower aggregation across countries participating on a frontline.
-2. Graph-based encirclement detection and sealed-pocket attrition.
-3. Gradual frontline operations influenced by supply, terrain, entrenchment and force ratios.
-4. Improved country AI.
+## Current candidate — 0.3.19 MANAGED BASELINE
+This is the next minimal startup-verification candidate:
+- One BepInEx HostProbe DLL only.
+- No Core DLL dependency in the plugin package.
+- No native .so / .dylib.
+- No IL2CPP runtime bridge or native library resolver calls.
+- No worker thread, no file trace, and no gameplay writes.
+- Overlay shows plugin state, Unity Update status, frame count and update count.
 
-## Current candidate — 0.3.18 SAFE MODE
-The user confirmed 0.3.17 crashes before the main menu, while the original game reaches the menu when the MOD is disabled. 0.3.18 is a managed-only isolation package:
-- HostProbe plugin version 0.3.18.0.
-- No native .so is included in the safe-mode ZIP.
-- Unity Update does not call the native runtime initializer.
-- No .so staging/loading, no libil2cpp acquisition, and no live snapshot capture.
-- Overlay displays SAFE_MODE_NATIVE_DISABLED.
+0.3.19 is still a candidate build. CI compilation is not a device runtime pass. Device acceptance requires the game to enter the main menu and keep updating without a crash.
 
-## Build baseline
-Earlier candidate CI verified Core .NET 10 Release build and 9/9 behavior tests, Android NDK r27c ARM64 native builds and 16 KiB LOAD alignment, 18 native ABI exports, and HostProbe compilation against a pinned public NextBep framework candidate. Those native artifacts are deliberately excluded from the 0.3.18 SAFE MODE ZIP.
+## Next-stage goals
+
+1. Confirm managed startup stability using 0.3.19: plugin load, Unity Update, overlay, sustained menu/gameplay session and repeated relaunch.
+2. Restore native loading only in a separate, disabled-by-default, manual/delayed diagnostic build. Do not re-enable it in the startup baseline.
+3. Read and validate actual Nation / War / TroopManager / map data from the running game.
+4. Convert live participants and troop data into per-front manpower summaries. Do not treat troop-render object counts as actual soldier headcount.
+5. Build the actual territory adjacency/ownership graph, detect fully sealed pockets, and verify pocket membership visually.
+6. Only after all read paths are validated, investigate a narrowly scoped gameplay integration for manpower attrition and pocket elimination. The current native bridge is read-only; simulation code alone does not change the game.
+
+## Existing gameplay-independent logic
+The Core project contains prototypes for:
+- Multi-country frontline manpower aggregation.
+- Reserve/active manpower simulation.
+- Graph-based encirclement detection.
+- Sealed-pocket attrition and frontline evaluation.
+
+These are unit-tested logic components, not yet proof of in-game integration.
 
 ## Documentation
-- [0.3.18 safe-mode status](docs/STATUS_0.3.18_CN.md)
-- [0.3.18 managed-only import instructions](docs/MODPACK_IMPORT_0.3.18_CN.md)
-- [0.3.17 native loader history](docs/STATUS_0.3.17_CN.md)
-
-## Remaining gates
-- Corrected 0.3.18 CI build and package must pass.
-- Candidate HostProbe uses a pinned public NextBep framework, not proven identical to the user's original v1.0.0-ci.2 assemblies.
-- User must confirm the game reaches the main menu and the overlay displays SAFE_MODE_NATIVE_DISABLED.
-- Only after stable managed-only startup should native loading be reintroduced behind a delayed/manual diagnostic gate.
-- Live Nation/War snapshots, actual per-country manpower, encirclement behavior, AI and HUD integration remain incomplete.
-
-CI success is not a phone runtime pass. The safe-mode build intentionally does not read live IL2CPP game data.
+- [0.3.19 managed baseline status](docs/STATUS_0.3.19_CN.md)
+- [0.3.19 import and device acceptance](docs/MODPACK_IMPORT_0.3.19_CN.md)
+- [Runtime integration roadmap](docs/ROADMAP_RUNTIME_INTEGRATION_CN.md)
+- [0.3.18 safe-mode baseline history](docs/STATUS_0.3.18_CN.md)
