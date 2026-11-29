@@ -68,3 +68,28 @@ A successful runtime-ready marker does not itself prove GameData/Nation/War live
 - Runtime remains read-only. No game state writes, gameplay method calls, AI orders, or HUD writes are enabled.
 - TroopManager visual object counts are not actual country soldier manpower.
 - Frontline simulation/encirclement losses/AI remain Core models, not in-game integrated behavior.
+
+
+## 0.3.18 SAFE MODE — response to pre-menu device crash
+
+The user confirmed that disabling the 0.3.17 mod allows the original game to reach the main menu. This isolates the observed crash to the mod's startup path, though it does not identify the exact native instruction or Android loader failure.
+
+0.3.18 safe-mode changes:
+- Bump managed HostProbe version to 0.3.18.0.
+- Keep the managed plugin and Unity diagnostic overlay active.
+- Remove the call site that invoked `TryInitializeLiveRuntime` from Unity `Update`.
+- Do not configure the native DLL resolver.
+- Do not stage, hash, or load `libaoc_readonly_runtime.so`.
+- Do not acquire `libil2cpp.so`.
+- Do not create live snapshot coordinator or capture live snapshots.
+- Emit `[AOC-MW-SAFE-MODE] SAFE_MODE_NATIVE_DISABLED native_load=SKIPPED snapshot=SKIPPED`.
+
+The native bootstrap implementation remains in source but is unreachable from the 0.3.18 startup/update path. The candidate package may still carry the sidecar as an inert file; it is not loaded in safe mode.
+
+Acceptance gates:
+1. CI compiles and packages the 0.3.18 candidate.
+2. User verifies 0.3.18 reaches the main menu without a crash.
+3. Overlay shows `SAFE_MODE_NATIVE_DISABLED`.
+4. Only after that baseline is stable should native loading be reintroduced behind an explicit delayed/manual gate, with device-side crash evidence.
+
+This safe mode is a diagnostic isolation build, not the completed live manpower mod.
