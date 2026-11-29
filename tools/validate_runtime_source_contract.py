@@ -45,6 +45,9 @@ checks["native and managed build identity is 0.3.16"] = "AOCMW-0.3.16;abi=1" in 
 for marker in ("UNITY_UPDATE_FIRST", "READONLY_RUNTIME_READY", "CaptureLiveSnapshot", "AOC-MW-LIVE-SNAPSHOT"):
     checks[f"HostProbe marker/flow: {marker}"] = marker in host
 
+checks["Unity AndroidJava generic overload resolver supports Unity 6 two-arity Call"] = "genericArguments.Length == 2" in bootstrap and 'closed.Invoke(target, invokeArguments)' in bootstrap
+checks["diagnostic overlay version is 0.3.16"] = 'AOC Modern Warfare 0.3.16 — DIAGNOSTICS' in (ROOT / "src/AOC.ModernWarfare.HostProbe/HostProbeBehaviour.cs").read_text(encoding="utf-8")
+
 failed = [name for name, ok in checks.items() if not ok]
 for name, ok in checks.items():
     print(("PASS" if ok else "FAIL") + ": " + name)
@@ -52,6 +55,3 @@ print(f"\nRESULT: {len(checks)-len(failed)}/{len(checks)} source-contract checks
 if failed:
     print("Failed checks: " + ", ".join(failed), file=sys.stderr)
     raise SystemExit(1)
-
-checks["Unity AndroidJava generic overload resolver supports Unity 6 two-arity Call"] = "genericArguments.Length == 2" in bootstrap and 'closed.Invoke(target, invokeArguments)' in bootstrap
-checks["diagnostic overlay version is 0.3.16"] = 'AOC Modern Warfare 0.3.16 — DIAGNOSTICS' in (ROOT / "src/AOC.ModernWarfare.HostProbe/HostProbeBehaviour.cs").read_text(encoding="utf-8")
