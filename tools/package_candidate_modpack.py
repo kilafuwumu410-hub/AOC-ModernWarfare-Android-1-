@@ -1,22 +1,15 @@
 #!/usr/bin/env python3
-"""Package the CI-built HostProbe/Core DLLs and ARM64 sidecar into an import ZIP.
+"""Package the managed-only 0.3.18 safe-mode candidate.
 
-Usage:
-  python tools/package_candidate_modpack.py \
-    --hostprobe HostProbeCandidate.zip \
-    --native Arm64NativeArtifact.zip \
-    --output AOC_ModernWarfare_0.3.17_Candidate_Modpack.zip
-
-This creates a candidate only; it does not certify launcher/device compatibility.
+The safe-mode ZIP deliberately excludes all native .so files. Native loading
+must stay disabled until the device's pre-menu crash is isolated.
 """
 from __future__ import annotations
 
 import argparse
 import hashlib
 import json
-import shutil
 import tempfile
-import time
 import zipfile
 from pathlib import Path
 
@@ -31,17 +24,15 @@ def require_member(archive: zipfile.ZipFile, suffix: str) -> bytes:
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--hostprobe", required=True, type=Path)
-    parser.add_argument("--native", required=True, type=Path)
     parser.add_argument("--output", required=True, type=Path)
     args = parser.parse_args()
 
-    for path in (args.hostprobe, args.native):
-        if not path.is_file():
-            raise FileNotFoundError(path)
+    if not args.hostprobe.is_file():
+        raise FileNotFoundError(args.hostprobe)
 
-    with tempfile.TemporaryDirectory(prefix="aocmw-pack-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="aocmw-safe-pack-") as tmp:
         root = Path(tmp)
-        pack = root / "AOC_ModernWarfare_0.3.17"
+        pack = root / "AOC_ModernWarfare_0.3.18"
         plugins = pack / "plugins"
         plugins.mkdir(parents=True)
 
@@ -52,20 +43,16 @@ def main() -> int:
             (plugins / "AOC.ModernWarfare.Core.dll").write_bytes(
                 require_member(host, "/AOC.ModernWarfare.Core.dll")
             )
-        with zipfile.ZipFile(args.native) as native:
-            (plugins / "libaoc_readonly_runtime.so").write_bytes(
-                require_member(native, "libaoc_readonly_runtime.so")
-            )
 
         manifest = {
-            "name": "AOC Modern Warfare 0.3.17 Candidate",
+            "name": "AOC Modern Warfare 0.3.18 SAFE MODE",
             "packageName": "com.JoySparkGames.AgesofConflict",
-            "createdAt": int(time.time() * 1000),
+            "createdAt": 0,
             "modCount": 2,
-            "version": "0.3.17-candidate",
+            "version": "0.3.18-safe-mode",
             "description": (
-                "Read-only diagnostics candidate. Public framework candidate build; "
-                "exact launcher v1.0.0-ci.2 and device compatibility are unverified."
+                "Managed-only diagnostic isolation build. Native sidecars are intentionally "
+                "excluded; no IL2CPP native loading or live snapshot is attempted."
             ),
             "mods": ["AOC.ModernWarfare.HostProbe.dll", "AOC.ModernWarfare.Core.dll"],
         }
@@ -73,9 +60,9 @@ def main() -> int:
             json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
         )
         (pack / "README_CN.txt").write_text(
-            "候选只读测试包。尚未证明与目标手机 Launcher v1.0.0-ci.2 完全兼容。"
-            "首次运行只验证 PLUGIN_LOAD、UNITY_UPDATE_FIRST、READONLY_RUNTIME_READY "
-            "和只读快照；不写入游戏状态。失败时停用并恢复原模组包。\n",
+            "0.3.18 SAFE MODE：仅包含托管 DLL，不包含任何 .so 原生库。"
+            "本版只验证游戏能否安全进入主菜单、插件是否加载及 Unity Update 是否运行。"
+            "不执行原生库加载、不读取 IL2CPP 实时数据、不修改游戏状态。\n",
             encoding="utf-8",
         )
 
@@ -89,23 +76,30 @@ def main() -> int:
         bad = check.testzip()
         if bad:
             raise zipfile.BadZipFile(f"CRC failure: {bad}")
+        names = check.namelist()
         required = [
             "modpack.json",
             "plugins/AOC.ModernWarfare.HostProbe.dll",
             "plugins/AOC.ModernWarfare.Core.dll",
-            "plugins/libaoc_readonly_runtime.so",
+            "README_CN.txt",
         ]
-        names = check.namelist()
         for suffix in required:
             if not any(name.endswith(suffix) for name in names):
                 raise RuntimeError(f"Pack is missing {suffix}")
+        if any(name.lower().endswith((".so", ".dylib", ".dll.config")) for name in names):
+            raise RuntimeError("Safe-mode package unexpectedly contains a native/shared-library payload")
+        manifest_name = next(name for name in names if name.endswith("modpack.json"))
+        manifest = json.loads(check.read(manifest_name).decode("utf-8"))
+        if manifest.get("version") != "0.3.18-safe-mode":
+            raise RuntimeError("Unexpected safe-mode manifest version")
 
     digest = hashlib.sha256(args.output.read_bytes()).hexdigest()
     args.output.with_suffix(args.output.suffix + ".sha256").write_text(
         f"{digest}  {args.output.name}\n", encoding="ascii"
     )
-    print(f"Created {args.output} ({args.output.stat().st_size} bytes)")
+    print(f"Created managed-only safe-mode package {args.output} ({args.output.stat().st_size} bytes)")
     print(f"SHA-256 {digest}")
+    print("PASS: no native .so payload included")
     return 0
 
 
