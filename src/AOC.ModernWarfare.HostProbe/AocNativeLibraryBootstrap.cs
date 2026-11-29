@@ -1,10 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using AOC.ModernWarfare;
+using UnityEngine;
 namespace AOC.ModernWarfare.HostProbe
 {
     internal static class AocNativeLibraryBootstrap
@@ -46,108 +46,37 @@ namespace AOC.ModernWarfare.HostProbe
 
         private static string ResolveAppPrivateCodeCacheDirectory()
         {
-            Type? javaClassType = FindUnityType("UnityEngine.AndroidJavaClass");
-            Type? javaObjectType = FindUnityType("UnityEngine.AndroidJavaObject");
-            if (javaClassType == null || javaObjectType == null)
-                throw new PlatformNotSupportedException("Unity AndroidJava JNI bridge types are unavailable; refusing to dlopen a sidecar from shared storage.");
-            object? unityPlayer = null, activity = null, codeCache = null;
+            // Unity 6 exposes this directly from CoreModule. On Android it resolves to
+            // the application's internal cache directory (Context.getCacheDir()).
+            // This avoids the AndroidJavaObject.Call<T> reflection path that failed on-device.
+            string cachePath = Application.temporaryCachePath;
+            if (string.IsNullOrWhiteSpace(cachePath))
+                throw new PlatformNotSupportedException("Unity Application.temporaryCachePath returned an empty path.");
+            string fullPath = Path.GetFullPath(cachePath).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            string normalized = fullPath.Replace('\\', '/');
+            if (!normalized.StartsWith("/data/", StringComparison.Ordinal))
+                throw new IOException("Unity temporaryCachePath is not in Android internal app storage: " + normalized);
+            string packageMarker = "/com.JoySparkGames.AgesofConflict/";
+            if (normalized.IndexOf(packageMarker, StringComparison.Ordinal) < 0 &&
+                !normalized.EndsWith("/com.JoySparkGames.AgesofConflict", StringComparison.Ordinal))
+                throw new IOException("Unity temporaryCachePath does not match target game package: " + normalized);
+            if (IsSharedStoragePath(normalized))
+                throw new IOException("Refusing to stage native code in shared storage: " + normalized);
+
+            Directory.CreateDirectory(fullPath);
+            string probe = Path.Combine(fullPath, ".aocmw_cache_write_test");
             try
             {
-                unityPlayer = Activator.CreateInstance(javaClassType, new object[] { "com.unity3d.player.UnityPlayer" });
-                if (unityPlayer == null) throw new InvalidOperationException("Could not create UnityPlayer JNI bridge.");
-                activity = InvokeGeneric(javaClassType, unityPlayer, "GetStatic", javaObjectType, "currentActivity");
-                if (activity == null) throw new InvalidOperationException("UnityPlayer.currentActivity is null.");
-                try { codeCache = InvokeGeneric(javaObjectType, activity, "Call", javaObjectType, "getCodeCacheDir"); }
-                catch { codeCache = InvokeGeneric(javaObjectType, activity, "Call", javaObjectType, "getCacheDir"); }
-                if (codeCache == null) throw new InvalidOperationException("Android Context returned no private cache directory.");
-                string path = InvokeGeneric(javaObjectType, codeCache, "Call", typeof(string), "getAbsolutePath") as string ?? string.Empty;
-                if (string.IsNullOrWhiteSpace(path) || IsSharedStoragePath(path))
-                    throw new IOException("Android returned a non-private native-code staging path: " + path);
-                Directory.CreateDirectory(path);
-                return path;
+                File.WriteAllText(probe, "AOCMW");
+                File.Delete(probe);
             }
-            finally { DisposeJavaObject(codeCache); DisposeJavaObject(activity); DisposeJavaObject(unityPlayer); }
-        }
-
-        private static Type? FindUnityType(string fullName)
-        {
-            foreach (Assembly assembly in AppDomain.CurrentDomain.GetAssemblies())
+            catch (Exception ex)
             {
-                Type? type = assembly.GetType(fullName, false);
-                if (type != null) return type;
+                throw new IOException("Unity internal cache directory is not writable: " + normalized, ex);
             }
-            return null;
+            return fullPath;
         }
 
-        private static object? InvokeGeneric(Type type, object target, string methodName, Type resultType, string argument)
-        {
-            var rejected = new List<string>();
-            foreach (MethodInfo method in type.GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.FlattenHierarchy))
-            {
-                if (!string.Equals(method.Name, methodName, StringComparison.Ordinal)) continue;
-                if (!method.IsGenericMethodDefinition) { rejected.Add(DescribeMethod(method) + " [not generic definition]"); continue; }
-                ParameterInfo[] parameters = method.GetParameters();
-                if (parameters.Length < 1 || parameters[0].ParameterType != typeof(string))
-                {
-                    rejected.Add(DescribeMethod(method) + " [first parameter is not string]");
-                    continue;
-                }
-
-                Type[] genericArguments = method.GetGenericArguments();
-                Type[] closedArguments;
-                if (genericArguments.Length == 1)
-                {
-                    closedArguments = new[] { resultType };
-                }
-                else if (genericArguments.Length == 2 && parameters.Length == 2 && parameters[1].ParameterType.IsArray)
-                {
-                    // Unity 6 also exposes Call<ReturnType, T>(string, T[]).
-                    closedArguments = new[] { resultType, typeof(object) };
-                }
-                else
-                {
-                    rejected.Add(DescribeMethod(method) + " [unsupported generic arity=" + genericArguments.Length + "]");
-                    continue;
-                }
-
-                try
-                {
-                    MethodInfo closed = method.MakeGenericMethod(closedArguments);
-                    ParameterInfo[] closedParameters = closed.GetParameters();
-                    object?[] invokeArguments;
-                    if (closedParameters.Length == 1)
-                    {
-                        invokeArguments = new object?[] { argument };
-                    }
-                    else if (closedParameters.Length == 2 && closedParameters[1].ParameterType.IsArray)
-                    {
-                        Type elementType = closedParameters[1].ParameterType.GetElementType() ?? typeof(object);
-                        invokeArguments = new object?[] { argument, Array.CreateInstance(elementType, 0) };
-                    }
-                    else
-                    {
-                        rejected.Add(DescribeMethod(closed) + " [unsupported closed parameter list]");
-                        continue;
-                    }
-                    return closed.Invoke(target, invokeArguments);
-                }
-                catch (ArgumentException ex)
-                {
-                    rejected.Add(DescribeMethod(method) + " [generic close/invoke arguments failed: " + ex.Message + "]");
-                }
-            }
-
-            string detail = rejected.Count == 0 ? "No methods with this name were exposed by the runtime type." : string.Join(" | ", rejected.ToArray());
-            throw new MissingMethodException(type.FullName, methodName + "<" + resultType.FullName + "> not found. Candidates: " + detail);
-        }
-
-        private static string DescribeMethod(MethodInfo method)
-        {
-            string generic = method.IsGenericMethod ? "<" + method.GetGenericArguments().Length + " generic args>" : string.Empty;
-            string[] parameters = Array.ConvertAll(method.GetParameters(), p => p.ParameterType.FullName ?? p.ParameterType.Name);
-            return method.Name + generic + "(" + string.Join(",", parameters) + ")";
-        }
-        private static void DisposeJavaObject(object? value) { if (value is IDisposable disposable) disposable.Dispose(); }
         private static bool IsSharedStoragePath(string path)
         {
             string full = Path.GetFullPath(path).Replace('\\', '/');
