@@ -9,54 +9,49 @@ Android MOD source project for Ages of Conflict: World War Simulator.
 - Runtime: IL2CPP, Android ARM64-v8a
 - User-reported loader: BepInEx Android Launcher v1.0.0-ci.2 (exact ABI compatibility remains unverified)
 
-## Current candidate — 0.3.19 MANAGED BASELINE
-This is the next minimal startup-verification candidate:
-- One BepInEx HostProbe DLL only.
-- No Core DLL dependency in the plugin package.
-- No native .so / .dylib.
-- No IL2CPP runtime bridge or native library resolver calls.
-- No worker thread, no file trace, and no gameplay writes.
-- Overlay shows plugin state, Unity Update status, frame count and update count.
+## 0.3.19 managed baseline — user-reported launch success
 
-0.3.19 is still a candidate build. CI compilation is not a device runtime pass. Device acceptance requires the game to enter the main menu and keep updating without a crash.
+The user has confirmed that the 0.3.19 managed-only plugin can enter the game and be played. This confirms the basic managed plugin path on the target device. A full 10-minute soak and repeated cold-start checklist has not been separately recorded.
 
-## Next-stage goals
+The 0.3.19 fallback package remains available in the conversation assets. Keep it for recovery.
 
-1. Confirm managed startup stability using 0.3.19: plugin load, Unity Update, overlay, sustained menu/gameplay session and repeated relaunch.
-2. Restore native loading only in a separate, disabled-by-default, manual/delayed diagnostic build. Do not re-enable it in the startup baseline.
-3. Read and validate actual Nation / War / TroopManager / map data from the running game.
-4. Convert live participants and troop data into per-front manpower summaries. Do not treat troop-render object counts as actual soldier headcount.
-5. Build the actual territory adjacency/ownership graph, detect fully sealed pockets, and verify pocket membership visually.
-6. Only after all read paths are validated, investigate a narrowly scoped gameplay integration for manpower attrition and pocket elimination. The current native bridge is read-only; simulation code alone does not change the game.
+## Current development candidate — 0.3.21 MANUAL LIVE DIAGNOSTIC
 
-## Separate development branch — 0.3.20 LIVE MAP PROBE
+This branch adds a separate opt-in diagnostic candidate:
 
-The 0.3.20 draft branch is separate from the 0.3.19 managed-only startup baseline. It adds read-only source work for the target APK's Nation / War / LandTile / WarBorder graph:
+- One managed HostProbe plugin plus the game-independent Core assembly.
+- Android ARM64 `libaoc_readonly_runtime.so` sidecar.
+- Native loading is OFF during plugin Load / Awake / Update.
+- Native loading starts only after the player presses the in-game `START READ-ONLY DIAGNOSTIC` button.
+- Failed initialization is not retried in the same process.
+- `REFRESH GAME DATA` reads Nation / War / TroopManager summaries without scanning the whole map.
+- `SCAN MAP GRAPH` explicitly requests the expensive LandTile topology scan.
+- No game-state write API or gameplay mutation is included.
 
-- Runtime-check `Nation.tiles` and `Nation.occupiedTiles` as `List<LandTile>` before reading elements.
-- Capture LandTile x/y, current owner, land/ownable flags, and four directional neighbor references.
-- Release each tile and neighbor IL2CPP object handle immediately after copying its data into managed records.
-- Treat missing, null, unreadable, neutral, unowned, and non-participant boundaries as unknown rather than hostile.
-- Inspect WarBorder participant IDs and the runtime type of `unitsByTile`; do not assume its contents are soldier counts.
-- Add diagnostic pocket-candidate logic only. The largest connected land component is an unverified mainland heuristic because the true capital/supply root is not yet validated.
+The candidate is CI-gated and has not yet been phone-tested. A native segmentation fault can terminate the game process, even though activation is manual.
 
-This branch is source-level and CI-gated. It is not a phone-tested native diagnostic package. The native bridge is still read-only, and no game state is changed.
+## Runtime evidence and remaining gameplay work
 
-See:
-- [4.5.2 APK metadata audit](docs/AOC_4.5.2_METADATA_AUDIT_CN.md)
-- [Runtime integration roadmap](docs/ROADMAP_RUNTIME_INTEGRATION_CN.md)
+The 4.5.2 static metadata audit identified the Nation / War / GameData / LandTile / TroopManager / WarBorder classes.
 
-## Existing gameplay-independent logic
-The Core project contains prototypes for:
-- Multi-country frontline manpower aggregation.
-- Reserve/active manpower simulation.
-- Graph-based encirclement detection.
-- Sealed-pocket attrition and frontline evaluation.
+- 0.3.20 source code adds a read-only territory graph and conservative encirclement-candidate detector.
+- Per-war participant lists and raw `combatEfficiency` scores can be aggregated by side. CE is a score, **not verified soldier headcount**.
+- `TroopManager.unitsCount` / `marchersCount` are global visual-object counters, not per-country troop numbers.
+- Runtime type inspection of `WarBorder.unitsByTile` is the next evidence needed to decide whether it represents per-tile visual group counts.
+- The largest-connected-land-component exclusion is only a temporary diagnostic heuristic, not a validated capital / supply network.
 
-These are unit-tested logic components, not yet proof of in-game integration.
+The gameplay layer remains incomplete:
+- No verified real troop/manpower source has been found yet.
+- No live front manpower HUD has been validated on device.
+- No encirclement attrition or unit elimination is written into the game.
+- No AI behavior or frontline movement has been changed in the running game.
+
+Do not call the mod fully gameplay-integrated until a real test save confirms live values and game-side changes survive save/reload.
 
 ## Documentation
+- [0.3.21 manual live diagnostic status](docs/STATUS_0.3.21_CN.md)
+- [0.3.21 import instructions](docs/MODPACK_IMPORT_0.3.21_CN.md)
+- [4.5.2 APK metadata audit](docs/AOC_4.5.2_METADATA_AUDIT_CN.md)
+- [Runtime integration roadmap](docs/ROADMAP_RUNTIME_INTEGRATION_CN.md)
 - [0.3.19 managed baseline status](docs/STATUS_0.3.19_CN.md)
 - [0.3.19 import and device acceptance](docs/MODPACK_IMPORT_0.3.19_CN.md)
-- [Runtime integration roadmap](docs/ROADMAP_RUNTIME_INTEGRATION_CN.md)
-- [0.3.18 safe-mode baseline history](docs/STATUS_0.3.18_CN.md)
