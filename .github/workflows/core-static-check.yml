@@ -75,6 +75,21 @@ jobs:
             done <<< "$alignments"
             echo "PASS: $library is AArch64 and every LOAD segment is 16 KiB aligned"
           done
+          NM="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-nm"
+          RUNTIME="build/android-arm64/libaoc_readonly_runtime.so"
+          symbols="$("$NM" -D --defined-only "$RUNTIME" | awk '{ print $NF }')"
+          for symbol in \
+            aoc_rt_abi_version_v1 aoc_rt_build_id_v1 aoc_rt_initialize_v1 \
+            aoc_rt_mark_unity_main_thread_v1 aoc_rt_shutdown_v1 aoc_rt_capture_object_v1 \
+            aoc_rt_find_unique_scene_object_v1 aoc_rt_release_handle_v1 \
+            aoc_rt_get_class_name_v1 aoc_rt_get_field_type_v1 \
+            aoc_rt_read_int32_field_v1 aoc_rt_read_bool_field_v1 \
+            aoc_rt_read_string_field_v1 aoc_rt_read_object_field_v1 \
+            aoc_rt_read_static_object_field_v1 aoc_rt_read_object_list_field_v1 \
+            aoc_rt_read_int32_list_field_v1 aoc_rt_status_name_v1; do
+            grep -Fxq "$symbol" <<< "$symbols"
+          done
+          echo "PASS: all 18 native ABI exports required by the managed bridge are present"
       - uses: actions/upload-artifact@v4
         with:
           name: aoc-modern-warfare-0.3.13-arm64-native-ci
