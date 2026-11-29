@@ -13,6 +13,9 @@ namespace AOC.ModernWarfare
         public string Id { get; set; } = "";
         public List<string> FriendlyNationIds { get; } = new List<string>();
         public List<string> EnemyNationIds { get; } = new List<string>();
+        // Raw game combat-efficiency sums; deliberately distinct from soldier headcount.
+        public long FriendlyCombatEfficiencyScore { get; set; }
+        public long EnemyCombatEfficiencyScore { get; set; }
         public float SupplyRatio { get; set; } = 1f;
         public float TerrainDefense { get; set; } = 1f;
         public float StrategicValue { get; set; } = 1f;
