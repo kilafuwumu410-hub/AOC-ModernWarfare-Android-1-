@@ -59,6 +59,34 @@ checks["CI artifact names are 0.3.19"] = (
 checks["CI package output is 0.3.19"] = "AOC_ModernWarfare_0.3.19_ManagedBaseline_Modpack.zip" in workflow
 checks["CI package job depends only on HostProbe"] = "needs: [hostprobe-candidate-build]" in workflow
 
+
+graph_reader = read("src/AOC.ModernWarfare.Core/AocTerritoryGraphSnapshotReader.cs")
+game_reader = read("src/AOC.ModernWarfare.Core/AocGameDataSnapshotReader.cs")
+troop_reader = read("src/AOC.ModernWarfare.Core/AocTroopManagerSnapshotReader.cs")
+detector = read("src/AOC.ModernWarfare.Core/EncirclementDetector.cs")
+schema = read("src/AOC.ModernWarfare.Core/RuntimeSchemaValidator.cs")
+inspector = read("src/AOC.ModernWarfare.Core/Il2CppRuntimeInspector.cs")
+checks["LandTile graph reader is present"] = "class AocTerritoryGraphSnapshotReader" in graph_reader
+checks["graph reader validates List<LandTile> at runtime"] = "expected List<LandTile>" in graph_reader and 'ReadObjectList(nation, fieldName, AocTerritoryGraphSnapshot.RuntimeTypeName)' in graph_reader
+checks["graph reader captures all four real tile neighbors"] = all(x in graph_reader for x in ['"pright"', '"pleft"', '"pup"', '"pdown"'])
+checks["graph reader reads live current tile owner"] = 'ReadObject(tile, "_owner", "NationBase")' in graph_reader
+checks["graph reader treats null edges as unknown"] = "NullNeighborEdgeCount" in graph_reader and "HasUnknownBoundaryEdges = true" in graph_reader
+checks["GameData snapshot integrates territory graph"] = "AocTerritoryGraphSnapshotReader(_runtime).Capture(nationHandles)" in game_reader
+checks["runtime inventory includes target LandTile type"] = '"LandTile"' in inspector
+checks["runtime schema validates LandTile and NationBase"] = '"LandTile"' in schema and '"NationBase"' in schema
+checks["WarBorder reader captures opposing countries"] = 'ReadObject(borders[i], "nation", "NationBase")' in troop_reader and 'ReadObject(borders[i], "enemy", "NationBase")' in troop_reader
+checks["WarBorder unitsByTile runtime type is not assumed"] = 'GetFieldType(borders[i], "unitsByTile")' in troop_reader
+checks["live pocket detector requires verified hostile edges"] = (
+    "DetectFullySealedComponents" in detector
+    and "node.HasUnknownBoundaryEdges" in detector
+    and "hostiles.Contains(neighbor.OwnerNationId)" in detector
+    and "IsHeuristic = true" in detector
+)
+checks["live country tile counts are not labelled manpower"] = (
+    "OwnedTileCount" in game_reader and "OccupiedTileCount" in game_reader
+    and "not a verified soldier headcount" in game_reader
+)
+
 failed = [name for name, ok in checks.items() if not ok]
 for name, ok in checks.items():
     print(("PASS" if ok else "FAIL") + ": " + name)
