@@ -41,6 +41,7 @@ namespace AOC.ModernWarfare
         private const int MaxTiles = 200000;
         private static readonly string[] NeighborFields = { "pright", "pleft", "pup", "pdown" };
         private readonly Il2CppReadOnlyRuntime _runtime;
+        private bool _tileSchemaValidated;
 
         public AocTerritoryGraphSnapshotReader(Il2CppReadOnlyRuntime runtime)
         {
@@ -182,29 +183,21 @@ namespace AOC.ModernWarfare
                 : capturedInList;
         }
 
-        private void ValidateLandTileFieldTypes(
-            IDictionary<string, Il2CppObjectHandle> retained,
-            AocTerritoryGraphSnapshot snapshot)
+        private void ValidateLandTileFieldTypes(Il2CppObjectHandle tile, AocTerritoryGraphSnapshot snapshot)
         {
-            foreach (KeyValuePair<string, Il2CppObjectHandle> pair in retained)
+            ValidateType(tile, "x", IsInt32Type, "Int32", snapshot);
+            ValidateType(tile, "y", IsInt32Type, "Int32", snapshot);
+            ValidateType(tile, "<isLand>k__BackingField", IsBooleanType, "Boolean", snapshot);
+            ValidateType(tile, "<isOwnable>k__BackingField", IsBooleanType, "Boolean", snapshot);
+            string ownerType = SimpleTypeName(_runtime.GetFieldType(tile, "_owner"));
+            if (ownerType != "NationBase" && ownerType != "Nation")
+                AddError(snapshot, "LandTile._owner expected NationBase/Nation, actual=" + ownerType);
+            foreach (string field in NeighborFields)
             {
-                Il2CppObjectHandle tile = pair.Value;
-                ValidateType(tile, "x", IsInt32Type, "Int32", snapshot);
-                ValidateType(tile, "y", IsInt32Type, "Int32", snapshot);
-                ValidateType(tile, "<isLand>k__BackingField", IsBooleanType, "Boolean", snapshot);
-                ValidateType(tile, "<isOwnable>k__BackingField", IsBooleanType, "Boolean", snapshot);
-                string ownerType = SimpleTypeName(_runtime.GetFieldType(tile, "_owner"));
-                if (ownerType != "NationBase" && ownerType != "Nation")
-                    AddError(snapshot, "LandTile._owner expected NationBase/Nation, actual=" + ownerType);
-                foreach (string field in NeighborFields)
-                {
-                    string type = SimpleTypeName(_runtime.GetFieldType(tile, field));
-                    if (type != "LandTile")
-                        AddError(snapshot, "LandTile." + field + " expected LandTile reference, actual=" + type);
-                }
-                return; // All LandTile instances share the same runtime class.
+                string type = SimpleTypeName(_runtime.GetFieldType(tile, field));
+                if (type != "LandTile")
+                    AddError(snapshot, "LandTile." + field + " expected LandTile reference, actual=" + type);
             }
-            AddError(snapshot, "No runtime LandTile objects were available for schema validation");
         }
 
         private void ValidateType(
