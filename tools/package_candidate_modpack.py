@@ -5,7 +5,7 @@ Usage:
   python tools/package_candidate_modpack.py \
     --hostprobe HostProbeCandidate.zip \
     --native Arm64NativeArtifact.zip \
-    --output AOC_ModernWarfare_0.3.13_Candidate_Modpack.zip
+    --output AOC_ModernWarfare_0.3.14_Candidate_Modpack.zip
 
 This creates a candidate only; it does not certify launcher/device compatibility.
 """
@@ -41,7 +41,7 @@ def main() -> int:
 
     with tempfile.TemporaryDirectory(prefix="aocmw-pack-") as tmp:
         root = Path(tmp)
-        pack = root / "AOC_ModernWarfare_0.3.13"
+        pack = root / "AOC_ModernWarfare_0.3.14"
         plugins = pack / "plugins"
         plugins.mkdir(parents=True)
 
@@ -58,11 +58,11 @@ def main() -> int:
             )
 
         manifest = {
-            "name": "AOC Modern Warfare 0.3.13 Candidate",
+            "name": "AOC Modern Warfare 0.3.14 Candidate",
             "packageName": "com.JoySparkGames.AgesofConflict",
             "createdAt": int(time.time() * 1000),
             "modCount": 2,
-            "version": "0.3.13-candidate",
+            "version": "0.3.14-candidate",
             "description": (
                 "Read-only diagnostics candidate. Public framework candidate build; "
                 "exact launcher v1.0.0-ci.2 and device compatibility are unverified."
