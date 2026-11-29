@@ -38,3 +38,15 @@ AOC_ModernWarfare_0.3.17/
 - 再检查是否出现 `[AOC-MW-LIVE-SNAPSHOT]` 及 GameData/TroopManager 读取状态。
 
 `READONLY_RUNTIME_READY` 不等于 Nation/War 已成功快照；需要继续检查实际 snapshot 输出。若显示失败，把完整面板截图发回，不要清除 BepInEx 文件或 .NET 数据。
+
+
+## CI 验证结果
+
+- GitHub Actions run #46238391057：四个 jobs 全部成功。
+- Core 行为测试：9/9。
+- HostProbe 候选编译：通过。
+- Android NDK r27c ARM64 库：构建通过，所有 LOAD 段 16 KiB 对齐。
+- 候选 ZIP：CRC PASS，清单有效，文件齐全。
+- ZIP SHA-256：`caa65820f34c3aca9058e415751a9a3046069d043135ab9e167c13f22e955ad5`
+
+这些是 CI/文件验证结果，不代表手机已通过 native 加载测试。
