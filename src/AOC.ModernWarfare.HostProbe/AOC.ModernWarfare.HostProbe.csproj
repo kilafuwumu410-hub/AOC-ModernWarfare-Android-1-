@@ -20,11 +20,13 @@
     <Reference Include="BepInEx.Unity.IL2CPP"><HintPath>$(BepInExCoreDir)/BepInEx.Unity.IL2CPP.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="Il2CppInterop.Runtime"><HintPath>$(BepInExCoreDir)/Il2CppInterop.Runtime.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="UnityEngine.CoreModule"><HintPath>$(UnityInteropDir)/UnityEngine.CoreModule.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Il2Cppmscorlib"><HintPath>$(UnityInteropDir)/Il2Cppmscorlib.dll</HintPath><Private>false</Private></Reference>
   </ItemGroup>
   <Target Name="ValidateHostReferences" BeforeTargets="ResolveReferences">
     <Error Condition="!Exists('$(BepInExCoreDir)/BepInEx.Core.dll')" Text="Missing BepInEx.Core.dll under $(BepInExCoreDir)." />
     <Error Condition="!Exists('$(BepInExCoreDir)/BepInEx.Unity.IL2CPP.dll')" Text="Missing BepInEx.Unity.IL2CPP.dll under $(BepInExCoreDir)." />
     <Error Condition="!Exists('$(BepInExCoreDir)/Il2CppInterop.Runtime.dll')" Text="Missing Il2CppInterop.Runtime.dll under $(BepInExCoreDir)." />
     <Error Condition="!Exists('$(UnityInteropDir)/UnityEngine.CoreModule.dll')" Text="Missing UnityEngine.CoreModule.dll under $(UnityInteropDir)." />
+    <Error Condition="!Exists('$(UnityInteropDir)/Il2Cppmscorlib.dll')" Text="Missing Il2Cppmscorlib.dll under $(UnityInteropDir)." />
   </Target>
 </Project>
