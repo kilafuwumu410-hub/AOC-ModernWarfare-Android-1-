@@ -81,18 +81,73 @@ namespace AOC.ModernWarfare.HostProbe
 
         private static object? InvokeGeneric(Type type, object target, string methodName, Type resultType, string argument)
         {
-            foreach (MethodInfo method in type.GetMethods(BindingFlags.Public | BindingFlags.Instance))
+            var rejected = new List<string>();
+            foreach (MethodInfo method in type.GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.FlattenHierarchy))
             {
-                if (method.Name != methodName || !method.IsGenericMethodDefinition || method.GetGenericArguments().Length != 1) continue;
+                if (!string.Equals(method.Name, methodName, StringComparison.Ordinal)) continue;
+                if (!method.IsGenericMethodDefinition) { rejected.Add(DescribeMethod(method) + " [not generic definition]"); continue; }
                 ParameterInfo[] parameters = method.GetParameters();
-                if (parameters.Length == 1 && parameters[0].ParameterType == typeof(string))
-                    return method.MakeGenericMethod(resultType).Invoke(target, new object[] { argument });
-                if (parameters.Length == 2 && parameters[0].ParameterType == typeof(string) && parameters[1].ParameterType == typeof(object[]))
-                    return method.MakeGenericMethod(resultType).Invoke(target, new object[] { argument, Array.Empty<object>() });
+                if (parameters.Length < 1 || parameters[0].ParameterType != typeof(string))
+                {
+                    rejected.Add(DescribeMethod(method) + " [first parameter is not string]");
+                    continue;
+                }
+
+                Type[] genericArguments = method.GetGenericArguments();
+                Type[] closedArguments;
+                if (genericArguments.Length == 1)
+                {
+                    closedArguments = new[] { resultType };
+                }
+                else if (genericArguments.Length == 2 && parameters.Length == 2 && parameters[1].ParameterType.IsArray)
+                {
+                    // Unity 6 also exposes Call<ReturnType, T>(string, T[]).
+                    closedArguments = new[] { resultType, typeof(object) };
+                }
+                else
+                {
+                    rejected.Add(DescribeMethod(method) + " [unsupported generic arity=" + genericArguments.Length + "]");
+                    continue;
+                }
+
+                object?[] invokeArguments;
+                if (parameters.Length == 1)
+                {
+                    invokeArguments = new object?[] { argument };
+                }
+                else if (parameters.Length == 2 && parameters[1].ParameterType.IsArray)
+                {
+                    Type arrayType = parameters[1].ParameterType;
+                    Type elementType = arrayType.GetElementType() ?? typeof(object);
+                    invokeArguments = new object?[] { argument, Array.CreateInstance(elementType, 0) };
+                }
+                else
+                {
+                    rejected.Add(DescribeMethod(method) + " [unsupported parameter list]");
+                    continue;
+                }
+
+                try
+                {
+                    MethodInfo closed = method.MakeGenericMethod(closedArguments);
+                    return closed.Invoke(target, invokeArguments);
+                }
+                catch (ArgumentException ex)
+                {
+                    rejected.Add(DescribeMethod(method) + " [generic close failed: " + ex.Message + "]");
+                }
             }
-            throw new MissingMethodException(type.FullName, methodName + "<" + resultType.FullName + ">");
+
+            string detail = rejected.Count == 0 ? "No methods with this name were exposed by the runtime type." : string.Join(" | ", rejected.ToArray());
+            throw new MissingMethodException(type.FullName, methodName + "<" + resultType.FullName + "> not found. Candidates: " + detail);
         }
 
+        private static string DescribeMethod(MethodInfo method)
+        {
+            string generic = method.IsGenericMethod ? "<" + method.GetGenericArguments().Length + " generic args>" : string.Empty;
+            string[] parameters = Array.ConvertAll(method.GetParameters(), p => p.ParameterType.FullName ?? p.ParameterType.Name);
+            return method.Name + generic + "(" + string.Join(",", parameters) + ")";
+        }
         private static void DisposeJavaObject(object? value) { if (value is IDisposable disposable) disposable.Dispose(); }
         private static bool IsSharedStoragePath(string path)
         {
