@@ -108,6 +108,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: android-actions/setup-android@v3
+        with:
+          # "tools" was removed from current Android SDK repositories; only install platform-tools.
+          packages: platform-tools
       - name: Install pinned Android NDK
         run: sdkmanager --install "ndk;27.2.12479018"
       - name: Build read-only ARM64 sidecar
