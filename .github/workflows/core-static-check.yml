@@ -1,4 +1,4 @@
-name: Core and runtime source checks
+name: Core and Android ARM64 runtime checks
 
 on:
   push:
@@ -30,3 +30,57 @@ jobs:
         run: python tools/validate_frontline_operations_039.py
       - name: Validate runtime source contract
         run: python tools/validate_runtime_source_contract.py
+
+  android-arm64-native:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+      - name: Install Android NDK r27c
+        shell: bash
+        run: |
+          sdkmanager --install "ndk;27.2.12479018"
+          echo "ANDROID_NDK_HOME=$ANDROID_SDK_ROOT/ndk/27.2.12479018" >> "$GITHUB_ENV"
+      - name: Configure Android ARM64 CMake
+        run: |
+          cmake -S native/android -B build/android-arm64 \
+            -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake" \
+            -DANDROID_ABI=arm64-v8a \
+            -DANDROID_PLATFORM=android-28 \
+            -DCMAKE_BUILD_TYPE=Release
+      - name: Build Android native libraries
+        run: |
+          cmake --build build/android-arm64 --target aoc_readonly_runtime aoc_il2cpp_probe aoc_unity_main_thread --parallel
+      - name: Verify ARM64 ELF and 16 KiB LOAD alignment
+        shell: bash
+        run: |
+          set -euo pipefail
+          READELF="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
+          for library in \
+            build/android-arm64/libaoc_readonly_runtime.so \
+            build/android-arm64/libaoc_il2cpp_probe.so \
+            build/android-arm64/libaoc_unity_main_thread.so; do
+            test -f "$library"
+            "$READELF" -h "$library" | grep -q "Machine:.*AArch64"
+            alignments="$("$READELF" -lW "$library" | awk '$1 == "LOAD" { print $NF }')"
+            test -n "$alignments"
+            while read -r alignment; do
+              test "$alignment" = "0x4000"
+            done <<< "$alignments"
+            echo "PASS: $library is AArch64 and every LOAD segment is 16 KiB aligned"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: aoc-modern-warfare-0.3.13-arm64-native-ci
+          path: |
+            build/android-arm64/libaoc_readonly_runtime.so
+            build/android-arm64/libaoc_il2cpp_probe.so
+            build/android-arm64/libaoc_unity_main_thread.so
+          if-no-files-found: error
+          retention-days: 7
