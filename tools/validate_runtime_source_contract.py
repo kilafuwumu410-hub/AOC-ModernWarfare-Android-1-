@@ -111,6 +111,10 @@ checks["multi-country raw CE aggregation has a behavior test"] = (
     "multi-country raw combat-efficiency score is aggregated by war side" in tests
 )
 
+
+live_snapshot = read("src/AOC.ModernWarfare.Core/AocLiveSnapshotCoordinator.cs")
+checks["snapshot diagnostics report per-war raw CE side scores"] = "war_ce_raw_scores" in live_snapshot
+
 failed = [name for name, ok in checks.items() if not ok]
 for name, ok in checks.items():
     print(("PASS" if ok else "FAIL") + ": " + name)
