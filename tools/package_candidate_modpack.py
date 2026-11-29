@@ -1,15 +1,12 @@
 #!/usr/bin/env python3
-"""Package the managed-only 0.3.18 safe-mode candidate.
-
-The safe-mode ZIP deliberately excludes all native .so files. Native loading
-must stay disabled until the device's pre-menu crash is isolated.
-"""
+"""Package the 0.3.19 managed-only startup baseline."""
 from __future__ import annotations
 
 import argparse
 import hashlib
 import json
 import tempfile
+import time
 import zipfile
 from pathlib import Path
 
@@ -30,9 +27,9 @@ def main() -> int:
     if not args.hostprobe.is_file():
         raise FileNotFoundError(args.hostprobe)
 
-    with tempfile.TemporaryDirectory(prefix="aocmw-safe-pack-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="aocmw-managed-pack-") as tmp:
         root = Path(tmp)
-        pack = root / "AOC_ModernWarfare_0.3.18"
+        pack = root / "AOC_ModernWarfare_0.3.19"
         plugins = pack / "plugins"
         plugins.mkdir(parents=True)
 
@@ -40,29 +37,26 @@ def main() -> int:
             (plugins / "AOC.ModernWarfare.HostProbe.dll").write_bytes(
                 require_member(host, "/AOC.ModernWarfare.HostProbe.dll")
             )
-            (plugins / "AOC.ModernWarfare.Core.dll").write_bytes(
-                require_member(host, "/AOC.ModernWarfare.Core.dll")
-            )
 
         manifest = {
-            "name": "AOC Modern Warfare 0.3.18 SAFE MODE",
+            "name": "AOC Modern Warfare 0.3.19 MANAGED BASELINE",
             "packageName": "com.JoySparkGames.AgesofConflict",
-            "createdAt": 0,
-            "modCount": 2,
-            "version": "0.3.18-safe-mode",
+            "createdAt": int(time.time() * 1000),
+            "modCount": 1,
+            "version": "0.3.19-managed-baseline",
             "description": (
-                "Managed-only diagnostic isolation build. Native sidecars are intentionally "
-                "excluded; no IL2CPP native loading or live snapshot is attempted."
+                "Minimal managed-only startup test. It contains one BepInEx plugin DLL; "
+                "no Core assembly, native sidecar, IL2CPP access, worker thread, or gameplay write."
             ),
-            "mods": ["AOC.ModernWarfare.HostProbe.dll", "AOC.ModernWarfare.Core.dll"],
+            "mods": ["AOC.ModernWarfare.HostProbe.dll"],
         }
         (pack / "modpack.json").write_text(
             json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
         )
         (pack / "README_CN.txt").write_text(
-            "0.3.18 SAFE MODE：仅包含托管 DLL，不包含任何 .so 原生库。"
-            "本版只验证游戏能否安全进入主菜单、插件是否加载及 Unity Update 是否运行。"
-            "不执行原生库加载、不读取 IL2CPP 实时数据、不修改游戏状态。\n",
+            "0.3.19 托管稳定性基线：只含 HostProbe.dll。\n"
+            "不包含 Core.dll、任何 .so/.dylib，不创建后台线程，不访问 IL2CPP，不修改游戏状态。\n"
+            "用于确认插件加载、Unity Update 和诊断面板能否稳定运行。\n",
             encoding="utf-8",
         )
 
@@ -80,26 +74,28 @@ def main() -> int:
         required = [
             "modpack.json",
             "plugins/AOC.ModernWarfare.HostProbe.dll",
-            "plugins/AOC.ModernWarfare.Core.dll",
             "README_CN.txt",
         ]
         for suffix in required:
             if not any(name.endswith(suffix) for name in names):
                 raise RuntimeError(f"Pack is missing {suffix}")
         if any(name.lower().endswith((".so", ".dylib", ".dll.config")) for name in names):
-            raise RuntimeError("Safe-mode package unexpectedly contains a native/shared-library payload")
+            raise RuntimeError("Managed-only package unexpectedly contains a native/shared-library payload")
+        dlls = [name for name in names if name.lower().endswith(".dll")]
+        if dlls != ["AOC_ModernWarfare_0.3.19/plugins/AOC.ModernWarfare.HostProbe.dll"]:
+            raise RuntimeError(f"Unexpected managed assembly list: {dlls}")
         manifest_name = next(name for name in names if name.endswith("modpack.json"))
         manifest = json.loads(check.read(manifest_name).decode("utf-8"))
-        if manifest.get("version") != "0.3.18-safe-mode":
-            raise RuntimeError("Unexpected safe-mode manifest version")
+        if manifest.get("version") != "0.3.19-managed-baseline" or manifest.get("modCount") != 1:
+            raise RuntimeError("Unexpected managed-baseline manifest")
 
     digest = hashlib.sha256(args.output.read_bytes()).hexdigest()
     args.output.with_suffix(args.output.suffix + ".sha256").write_text(
         f"{digest}  {args.output.name}\n", encoding="ascii"
     )
-    print(f"Created managed-only safe-mode package {args.output} ({args.output.stat().st_size} bytes)")
+    print(f"Created one-DLL managed baseline {args.output} ({args.output.stat().st_size} bytes)")
     print(f"SHA-256 {digest}")
-    print("PASS: no native .so payload included")
+    print("PASS: one managed DLL; no Core DLL, .so, .dylib, or config sidecar")
     return 0
 
 
