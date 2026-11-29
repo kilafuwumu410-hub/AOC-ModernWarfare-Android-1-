@@ -134,7 +134,7 @@ jobs:
           print("Patched only temporary NextBep checkout for current restored IDetourProvider interface.")
           PY
       - name: Build public NextBep BepInEx framework (candidate reference)
-        run: dotnet build external/BepInEx.Android/BepInEx.sln --configuration Release_Unity
+        run: dotnet build external/BepInEx.Android/BepInEx.sln --configuration Release_Unity -p:GeneratePackageOnBuild=false
       - name: Stage candidate framework references
         shell: bash
         run: |
