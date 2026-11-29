@@ -10,7 +10,11 @@ namespace AOC.ModernWarfare
         public string Id => NumericId.ToString(CultureInfo.InvariantCulture);
         public string Name { get; set; } = string.Empty;
         public bool Destroyed { get; set; }
+        // Base-game combat-efficiency rating; it is not a verified soldier headcount.
         public int CombatEfficiency { get; set; }
+        // Territory counts are geography data only, not manpower.
+        public int? OwnedTileCount { get; set; }
+        public int? OccupiedTileCount { get; set; }
     }
     public sealed class AocRuntimeWar
     {
@@ -29,12 +33,15 @@ namespace AOC.ModernWarfare
     {
         public List<AocRuntimeNation> Nations { get; } = new List<AocRuntimeNation>();
         public List<AocRuntimeWar> Wars { get; } = new List<AocRuntimeWar>();
+        public AocTerritoryGraphSnapshot Territories { get; internal set; } = new AocTerritoryGraphSnapshot();
         public int DestroyedNationCount { get; set; }
         public int UnsupportedWarParticipantFieldCount { get; set; }
+
         public List<FrontlineSector> CreateWarParticipantSectors()
         {
             var known = new HashSet<string>(StringComparer.Ordinal);
-            foreach (AocRuntimeNation nation in Nations) if (!nation.Destroyed) known.Add(nation.NumericId.ToString(CultureInfo.InvariantCulture));
+            foreach (AocRuntimeNation nation in Nations)
+                if (!nation.Destroyed) known.Add(nation.NumericId.ToString(CultureInfo.InvariantCulture));
             var sectors = new List<FrontlineSector>();
             foreach (AocRuntimeWar war in Wars)
             {
@@ -45,12 +52,58 @@ namespace AOC.ModernWarfare
             }
             return sectors;
         }
+
+        public List<PocketResult> DetectPocketCandidates(AocRuntimeWar war, string nationId)
+        {
+            if (war == null || string.IsNullOrWhiteSpace(nationId) || !Territories.CanClassifyPockets)
+                return new List<PocketResult>();
+
+            var aliveIds = new HashSet<string>(StringComparer.Ordinal);
+            foreach (AocRuntimeNation nation in Nations)
+                if (!nation.Destroyed) aliveIds.Add(nation.Id);
+
+            IList<int> hostileNumericIds;
+            if (Contains(war.CurrentAttackers, ParseId(nationId)))
+                hostileNumericIds = war.CurrentDefenders;
+            else if (Contains(war.CurrentDefenders, ParseId(nationId)))
+                hostileNumericIds = war.CurrentAttackers;
+            else
+                return new List<PocketResult>();
+
+            var hostileIds = new HashSet<string>(StringComparer.Ordinal);
+            foreach (int id in hostileNumericIds)
+            {
+                string textId = id.ToString(CultureInfo.InvariantCulture);
+                if (aliveIds.Contains(textId)) hostileIds.Add(textId);
+            }
+            return new EncirclementDetector().DetectFullySealedComponents(Territories.Nodes, nationId, hostileIds);
+        }
+
+        private static int ParseId(string value)
+        {
+            if (!int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int id))
+                return int.MinValue;
+            return id;
+        }
+
+        private static bool Contains(IList<int> values, int value)
+        {
+            for (int i = 0; i < values.Count; i++)
+                if (values[i] == value) return true;
+            return false;
+        }
+
         private static void AddKnownIds(IList<string> dst, IList<int> src, HashSet<string> known)
         {
             var added = new HashSet<string>(StringComparer.Ordinal);
-            foreach (int numericId in src) { string id = numericId.ToString(CultureInfo.InvariantCulture); if (known.Contains(id) && added.Add(id)) dst.Add(id); }
+            foreach (int numericId in src)
+            {
+                string id = numericId.ToString(CultureInfo.InvariantCulture);
+                if (known.Contains(id) && added.Add(id)) dst.Add(id);
+            }
         }
     }
+
     public sealed class AocGameDataSnapshotReader
     {
         private readonly Il2CppReadOnlyRuntime _runtime;
@@ -108,10 +161,29 @@ namespace AOC.ModernWarfare
                     snapshot.UnsupportedWarParticipantFieldCount += item.UnsupportedParticipantFields.Count;
                     snapshot.Wars.Add(item);
                 }
+
+                // Capture tile ownership and neighbor references while the Nation object handles
+                // are still alive. Failure is reported as graph data, not as a fake empty map.
+                try
+                {
+                    snapshot.Territories = new AocTerritoryGraphSnapshotReader(_runtime).Capture(nationHandles);
+                    foreach (AocRuntimeNation nation in snapshot.Nations)
+                    {
+                        if (snapshot.Territories.OwnedTileListCounts.TryGetValue(nation.Id, out int owned))
+                            nation.OwnedTileCount = owned;
+                        if (snapshot.Territories.OccupiedTileListCounts.TryGetValue(nation.Id, out int occupied))
+                            nation.OccupiedTileCount = occupied;
+                    }
+                }
+                catch (Exception ex)
+                {
+                    snapshot.Territories.Errors.Add("Territory graph capture failed: " + ex.GetType().FullName + ": " + ex.Message);
+                }
             }
             finally { DisposeHandles(nationHandles); DisposeHandles(warHandles); }
             return snapshot;
         }
+
         private bool ReadParticipantIds(Il2CppObjectHandle war, string name, List<int> dst, AocRuntimeWar record)
         {
             string type = _runtime.GetFieldType(war, name), element = GetListElementType(type);
@@ -135,7 +207,7 @@ namespace AOC.ModernWarfare
         {
             if (string.IsNullOrWhiteSpace(type)) return string.Empty;
             int open = type.IndexOf('<'), close = type.LastIndexOf('>');
-            if (open < 0 || close <= open || (type.IndexOf("List`1", StringComparison.Ordinal) < 0 && type.IndexOf("List<", StringComparison.Ordinal) < 0)) return string.Empty;
+            if (open < 0 || close <= open || type.IndexOf("List", StringComparison.Ordinal) < 0) return string.Empty;
             string value = type.Substring(open + 1, close - open - 1).Trim();
             if (value.StartsWith("class ", StringComparison.Ordinal)) value = value.Substring(6).Trim();
             if (value.StartsWith("valuetype ", StringComparison.Ordinal)) value = value.Substring(10).Trim();
