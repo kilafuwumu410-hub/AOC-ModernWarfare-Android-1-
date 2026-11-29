@@ -54,8 +54,11 @@ namespace AOC.ModernWarfare
         };
         private static readonly Dictionary<string, string[]> RequiredMethods = new Dictionary<string, string[]>(StringComparer.Ordinal)
         {
-            ["Nation"] = new[] { "IsAtWar", "GetWarEnemies" },
+            ["Nation"] = new[] { "IsAtWar", "GetWarEnemies", "GetDisplayCE", "DisplayCEtoInternal", "ModifyCE",
+                "IncreaseCE", "DecreaseCE", "LowCE", "HighCE" },
             ["War"] = new[] { "GetInvolvedNations", "GetAttackers", "GetDefenders" },
+            ["TroopManager"] = new[] { "CEToStep", "UpdateWarBorder", "CreateUnitGO", "MakeReinforcementUnit",
+                "AddReinforcements", "TryReinforceSide", "SendReinforcements", "ClearAllTroops" },
             ["NationLogic"] = new[] { "Attack", "Move" }
         };
         private static readonly string[] ExpectedClasses =
