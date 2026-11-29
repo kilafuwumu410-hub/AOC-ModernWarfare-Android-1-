@@ -21,13 +21,13 @@ Android MOD source project for **Ages of Conflict: World War Simulator**.
 
 - Core domain and simulation source imported.
 - Core .NET 10 Release build passed in GitHub Actions.
-- Core behavior tests pass **9/9**.
+- Core behavior tests pass **9/9**. The 0.3.14 HostProbe adds an in-game read-only diagnostic overlay.
 - Android NDK r27c builds three ARM64 libraries; each is ELF64/AArch64 with all PT_LOAD segments aligned to 16 KiB.
 - The compiled read-only runtime exports all 18 managed P/Invoke entrypoints.
 - HostProbe and Core DLLs compile successfully against a pinned public NextBep framework candidate; the CI uploaded a candidate artifact.
 - A candidate ZIP modpack has been assembled using modpack.json and a plugins/ directory.
 
-See [0.3.13 status and remaining gates](docs/STATUS_0.3.13_CN.md), [candidate import instructions](docs/MODPACK_IMPORT_0.3.13_CN.md), and [the APK native export audit](docs/APK_NATIVE_EXPORT_AUDIT_0.3.13.json).
+See [0.3.14 status and remaining gates](docs/STATUS_0.3.14_CN.md), [candidate import instructions](docs/MODPACK_IMPORT_0.3.14_CN.md), and [the APK native export audit](docs/APK_NATIVE_EXPORT_AUDIT_0.3.14.json).
 
 ## Important remaining work
 
