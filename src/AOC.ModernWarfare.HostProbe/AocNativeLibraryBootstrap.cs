@@ -48,7 +48,7 @@ namespace AOC.ModernWarfare.HostProbe
         {
             // Unity 6 exposes this directly from CoreModule. On Android it resolves to
             // the application's internal cache directory (Context.getCacheDir()).
-            // This avoids the AndroidJavaObject.Call<T> reflection path that failed on-device.
+            // This avoids the generic JNI reflection path that failed on-device.
             string cachePath = Application.temporaryCachePath;
             if (string.IsNullOrWhiteSpace(cachePath))
                 throw new PlatformNotSupportedException("Unity Application.temporaryCachePath returned an empty path.");
