@@ -34,14 +34,14 @@ host_project = (ROOT / "src/AOC.ModernWarfare.HostProbe/AOC.ModernWarfare.HostPr
 plugin = (ROOT / "src/AOC.ModernWarfare.HostProbe/HostProbePlugin.cs").read_text(encoding="utf-8")
 checks["in-game diagnostics overlay is compiled"] = "private void OnGUI()" in host
 checks["Unity IMGUI is resolved by reflection without compile-time reference"] = "UnityEngine.IMGUIModule" in host and "ResolveGuiMethods" in host and "UnityEngine.IMGUIModule.dll" not in host_project
-checks["HostProbe reports 0.3.15"] = 'PluginVersion = "0.3.15.0"' in plugin
+checks["HostProbe reports 0.3.16"] = 'PluginVersion = "0.3.16.0"' in plugin
 bootstrap = (ROOT / "src/AOC.ModernWarfare.HostProbe/AocNativeLibraryBootstrap.cs").read_text(encoding="utf-8")
 checks["native sidecar stages to Android private code cache"] = "getCodeCacheDir" in bootstrap and "StagePrivateCopy" in bootstrap
 checks["native sidecar rejects shared-storage loading"] = "IsSharedStoragePath" in bootstrap and "refusing to dlopen a sidecar from shared storage" in bootstrap
 bootstrap = (ROOT / "src/AOC.ModernWarfare.HostProbe/AocNativeLibraryBootstrap.cs").read_text(encoding="utf-8")
 checks["native sidecar is staged into Android private code cache"] = "getCodeCacheDir" in bootstrap and "StagePrivateCopy" in bootstrap and "NativeLibrary.Load(_stagedRuntimePath)" not in bootstrap
 checks["native sidecar refuses shared-storage dlopen"] = "IsSharedStoragePath" in bootstrap and "refusing to dlopen a sidecar from shared storage" in bootstrap
-checks["native and managed build identity is 0.3.15"] = "AOCMW-0.3.15;abi=1" in (ROOT / "native/aoc_readonly_runtime.cpp").read_text(encoding="utf-8") and "AOCMW-0.3.15;abi=1" in (ROOT / "src/AOC.ModernWarfare.Core/Il2CppNativeBridge.cs").read_text(encoding="utf-8")
+checks["native and managed build identity is 0.3.16"] = "AOCMW-0.3.16;abi=1" in (ROOT / "native/aoc_readonly_runtime.cpp").read_text(encoding="utf-8") and "AOCMW-0.3.16;abi=1" in (ROOT / "src/AOC.ModernWarfare.Core/Il2CppNativeBridge.cs").read_text(encoding="utf-8")
 for marker in ("UNITY_UPDATE_FIRST", "READONLY_RUNTIME_READY", "CaptureLiveSnapshot", "AOC-MW-LIVE-SNAPSHOT"):
     checks[f"HostProbe marker/flow: {marker}"] = marker in host
 
@@ -52,3 +52,6 @@ print(f"\nRESULT: {len(checks)-len(failed)}/{len(checks)} source-contract checks
 if failed:
     print("Failed checks: " + ", ".join(failed), file=sys.stderr)
     raise SystemExit(1)
+
+checks["Unity AndroidJava generic overload resolver supports Unity 6 two-arity Call"] = "genericArguments.Length == 2" in bootstrap and 'closed.Invoke(target, invokeArguments)' in bootstrap
+checks["diagnostic overlay version is 0.3.16"] = 'AOC Modern Warfare 0.3.16 — DIAGNOSTICS' in (ROOT / "src/AOC.ModernWarfare.HostProbe/HostProbeBehaviour.cs").read_text(encoding="utf-8")
