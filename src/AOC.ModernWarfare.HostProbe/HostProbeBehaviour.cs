@@ -20,12 +20,15 @@ namespace AOC.ModernWarfare.HostProbe
         private int _firstUpdateThreadId, _previousUpdateThreadId, _lastReportedHeartbeat = -1, _lastLoggedDispatchState;
         private int _nextRuntimeAttemptFrame, _runtimeRetryDelayFrames = 120, _nextSnapshotFrame;
         private long _updateCount;
+        private static string _overlayRuntimeStatus = "WAITING_FOR_UNITY_UPDATE";
+        private static string _overlayLastError = "none";
         private int _threadSwitchCount;
         public HostProbeBehaviour(IntPtr pointer) : base(pointer) { }
         internal static void Initialize(ManualLogSource log, int pluginLoadThreadId)
         {
             _log = log ?? throw new ArgumentNullException(nameof(log));
             _pluginLoadThreadId = pluginLoadThreadId; _dispatcher = null; _liveRuntime = null; _snapshotCoordinator = null;
+            _overlayRuntimeStatus = "WAITING_FOR_UNITY_UPDATE"; _overlayLastError = "none";
             Interlocked.Exchange(ref _dispatchPostState, 0); Interlocked.Exchange(ref _dispatchCallbackThread, 0);
         }
         private void Awake()
@@ -40,6 +43,7 @@ namespace AOC.ModernWarfare.HostProbe
             if (!_firstUpdateLogged)
             {
                 _firstUpdateLogged = true; _firstUpdateThreadId = thread; _previousUpdateThreadId = thread;
+                _overlayRuntimeStatus = "UNITY_UPDATE_OK";
                 string line = "[AOC-MW-HOST-PROBE] UNITY_UPDATE_FIRST update_thread=" + thread + " plugin_load_thread=" + _pluginLoadThreadId + " frame=" + frame;
                 _log?.LogInfo(line); AocProbeFileTrace.Write(line); StartSynchronizationContextRoundTrip();
             }
@@ -78,6 +82,7 @@ namespace AOC.ModernWarfare.HostProbe
                 candidate.MarkCurrentThreadAsUnityMainThread();
                 var coordinator = new AocLiveSnapshotCoordinator(candidate);
                 _liveRuntime = candidate; _snapshotCoordinator = coordinator; _nextSnapshotFrame = frame; _runtimeRetryDelayFrames = 120;
+                _overlayRuntimeStatus = "READONLY_RUNTIME_READY"; _overlayLastError = "none";
                 string ready = "[AOC-MW-LIVE-PROBE] READONLY_RUNTIME_READY unity_thread=" + Environment.CurrentManagedThreadId +
                     " native_library=libaoc_readonly_runtime.so il2cpp_library=libil2cpp.so native_build=" + buildId;
                 _log?.LogInfo(ready); AocProbeFileTrace.Write(ready);
@@ -86,6 +91,7 @@ namespace AOC.ModernWarfare.HostProbe
             {
                 try { candidate?.Dispose(); }
                 catch (Exception cleanup) { _log?.LogWarning("[AOC-MW-LIVE-PROBE] INIT_CLEANUP_FAILED error=" + cleanup.GetType().FullName); }
+                _overlayRuntimeStatus = "RUNTIME_INIT_FAILED"; _overlayLastError = ex.GetType().Name + ": " + ex.Message;
                 string failed = "[AOC-MW-LIVE-PROBE] READONLY_RUNTIME_INIT_FAILED retry_frame=" + _nextRuntimeAttemptFrame +
                     " retry_delay_frames=" + _runtimeRetryDelayFrames + " error=" + ex.GetType().FullName + ": " + ex.Message;
                 _log?.LogWarning(failed); AocProbeFileTrace.Write(failed);
@@ -160,6 +166,23 @@ namespace AOC.ModernWarfare.HostProbe
             {
                 _log?.LogWarning("[AOC-MW-HOST-PROBE] SYNC_CONTEXT_POST_FAILED"); AocProbeFileTrace.Write("[AOC-MW-HOST-PROBE] SYNC_CONTEXT_POST_FAILED");
             }
+        }
+
+        private void OnGUI()
+        {
+            // Read-only diagnostic overlay: deliberately avoids touching game state.
+            float width = Math.Max(260f, Math.Min(Screen.width - 24f, 560f));
+            float left = 12f;
+            float top = 42f;
+            GUI.Box(new Rect(left, top, width, 148f), "AOC Modern Warfare 0.3.14 — DIAGNOSTICS");
+            GUI.Label(new Rect(left + 12f, top + 28f, width - 24f, 22f),
+                "Plugin component: ACTIVE | Unity Update: " + (_firstUpdateLogged ? "OK" : "WAITING"));
+            GUI.Label(new Rect(left + 12f, top + 51f, width - 24f, 22f),
+                "Runtime: " + _overlayRuntimeStatus);
+            GUI.Label(new Rect(left + 12f, top + 74f, width - 24f, 22f),
+                "Frames: " + Time.frameCount + " | Updates: " + _updateCount);
+            GUI.Label(new Rect(left + 12f, top + 97f, width - 24f, 42f),
+                "Last init error: " + _overlayLastError);
         }
         private void OnDestroy()
         {
