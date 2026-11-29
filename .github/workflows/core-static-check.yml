@@ -98,7 +98,7 @@ jobs:
           echo "PASS: all 18 native ABI exports required by the managed bridge are present"
       - uses: actions/upload-artifact@v4
         with:
-          name: aoc-modern-warfare-0.3.14-arm64-native-ci
+          name: aoc-modern-warfare-0.3.15-arm64-native-ci
           path: |
             build/android-arm64/libaoc_readonly_runtime.so
             build/android-arm64/libaoc_il2cpp_probe.so
@@ -165,7 +165,7 @@ jobs:
         run: dotnet build src/AOC.ModernWarfare.HostProbe/AOC.ModernWarfare.HostProbe.csproj --configuration Release
       - uses: actions/upload-artifact@v4
         with:
-          name: aoc-modern-warfare-0.3.14-hostprobe-candidate
+          name: aoc-modern-warfare-0.3.15-hostprobe-candidate
           path: |
             src/AOC.ModernWarfare.HostProbe/bin/Release/net10.0/AOC.ModernWarfare.HostProbe.dll
             src/AOC.ModernWarfare.Core/bin/Release/netstandard2.1/AOC.ModernWarfare.Core.dll
@@ -182,11 +182,11 @@ jobs:
           python-version: "3.12"
       - uses: actions/download-artifact@v4
         with:
-          name: aoc-modern-warfare-0.3.14-hostprobe-candidate
+          name: aoc-modern-warfare-0.3.15-hostprobe-candidate
           path: artifacts/hostprobe
       - uses: actions/download-artifact@v4
         with:
-          name: aoc-modern-warfare-0.3.14-arm64-native-ci
+          name: aoc-modern-warfare-0.3.15-arm64-native-ci
           path: artifacts/native
       - name: Package candidate modpack
         shell: bash
@@ -197,12 +197,12 @@ jobs:
           python tools/package_candidate_modpack.py \
             --hostprobe artifacts/hostprobe.zip \
             --native artifacts/native.zip \
-            --output build/AOC_ModernWarfare_0.3.14_Candidate_Modpack.zip
+            --output build/AOC_ModernWarfare_0.3.15_Candidate_Modpack.zip
       - uses: actions/upload-artifact@v4
         with:
-          name: aoc-modern-warfare-0.3.14-candidate-modpack
+          name: aoc-modern-warfare-0.3.15-candidate-modpack
           path: |
-            build/AOC_ModernWarfare_0.3.14_Candidate_Modpack.zip
-            build/AOC_ModernWarfare_0.3.14_Candidate_Modpack.zip.sha256
+            build/AOC_ModernWarfare_0.3.15_Candidate_Modpack.zip
+            build/AOC_ModernWarfare_0.3.15_Candidate_Modpack.zip.sha256
           if-no-files-found: error
           retention-days: 7
