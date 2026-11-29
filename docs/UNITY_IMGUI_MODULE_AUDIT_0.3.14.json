@@ -1,0 +1,32 @@
+{
+  "audit": "AOC Modern Warfare 0.3.14 target APK Unity IMGUI metadata audit",
+  "target": {
+    "package": "com.JoySparkGames.AgesofConflict",
+    "game_version": "4.5.2",
+    "unity_version": "6000.3.8f1",
+    "metadata_version": 39
+  },
+  "files": {
+    "apk": "Ages-of-Conflict-v4.5.2-unlocked-apkvision.apk",
+    "apk_sha256": "ac46caad386c762ebc19e21f2fec7353eecd921fe1ee34ef5c29541eba66cf76",
+    "metadata": "assets/bin/Data/Managed/Metadata/global-metadata.dat",
+    "metadata_sha256": "af9eaafe316602b7923743a0b2af0bddf68a964aab9b55ecd4c4e8f8ec5c0a54"
+  },
+  "evidence": {
+    "image": "UnityEngine.IMGUIModule.dll",
+    "image_type_count": 53,
+    "types": [
+      "UnityEngine.GUI",
+      "UnityEngine.GUILayout",
+      "UnityEngine.GUIContent",
+      "UnityEngine.GUISkin",
+      "UnityEngine.GUIStyle"
+    ],
+    "gui_method_names": {
+      "Box": 2,
+      "Label": 2
+    }
+  },
+  "implementation": "HostProbe resolves UnityEngine.GUI at runtime by searching loaded assemblies and then attempting Assembly.Load(\"UnityEngine.IMGUIModule\"). It reflects public static Box(Rect,string) and Label(Rect,string) methods.",
+  "scope": "Confirms target APK metadata contains the IMGUI module, UnityEngine.GUI type and Box/Label method names. Does not prove that reflection calls succeed on-device; that requires the candidate overlay test."
+}
