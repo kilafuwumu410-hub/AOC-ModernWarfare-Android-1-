@@ -29,7 +29,7 @@ project = read("src/AOC.ModernWarfare.HostProbe/AOC.ModernWarfare.HostProbe.cspr
 checks["HostProbe version is 0.3.21"] = 'PluginVersion = "0.3.21.0"' in plugin
 checks["0.3.21 diagnostic overlay is present"] = "private void OnGUI()" in host and "MANUAL LIVE DIAGNOSTIC" in host
 checks["Unity GUI remains reflection-resolved"] = "UnityEngine.IMGUIModule" in host and "ResolveGuiMethods" in host
-checks["manual native diagnostic button exists"] = "START READ-ONLY DIAGNOSTIC" in host and "GUI.Button" in host
+checks["manual native diagnostic button exists"] = "START READ-ONLY DIAGNOSTIC" in host and '_guiType.GetMethod(\n                "Button"' in host
 checks["HostProbe UI has explicit refresh and map-scan actions"] = "REFRESH GAME DATA" in host and "SCAN MAP GRAPH" in host
 checks["managed Unity Update has no direct native P/Invoke"] = "DllImport" not in host and "NativeLibrary" not in host
 checks["HostProbe behaviour does not initialize IL2CPP directly"] = "Il2CppReadOnlyRuntime" not in host and "AocNativeLibraryBootstrap" not in host
