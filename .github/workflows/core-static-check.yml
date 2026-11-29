@@ -99,7 +99,6 @@ jobs:
           name: aoc-modern-warfare-0.3.19-hostprobe-candidate
           path: |
             src/AOC.ModernWarfare.HostProbe/bin/Release/net10.0/AOC.ModernWarfare.HostProbe.dll
-            src/AOC.ModernWarfare.Core/bin/Release/netstandard2.1/AOC.ModernWarfare.Core.dll
           if-no-files-found: error
           retention-days: 7
 
