@@ -61,13 +61,13 @@ def main() -> int:
             "name": "AOC Modern Warfare 0.3.13 Candidate",
             "packageName": "com.JoySparkGames.AgesofConflict",
             "createdAt": int(time.time() * 1000),
-            "modCount": 1,
+            "modCount": 2,
             "version": "0.3.13-candidate",
             "description": (
                 "Read-only diagnostics candidate. Public framework candidate build; "
                 "exact launcher v1.0.0-ci.2 and device compatibility are unverified."
             ),
-            "mods": ["AOC.ModernWarfare.HostProbe.dll"],
+            "mods": ["AOC.ModernWarfare.HostProbe.dll", "AOC.ModernWarfare.Core.dll"],
         }
         (pack / "modpack.json").write_text(
             json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
