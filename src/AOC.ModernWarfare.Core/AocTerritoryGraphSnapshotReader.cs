@@ -324,7 +324,11 @@ namespace AOC.ModernWarfare
                     node.HasUnknownBoundaryEdges = true;
                     AddError(snapshot, "Conflicting placeholder/captured owners observed for LandTile " + id);
                 }
-                else node.OwnerNationId = identity.OwnerNationId;
+                else
+                {
+                    node.OwnerNationId = identity.OwnerNationId;
+                    node.HasUnknownBoundaryEdges = false;
+                }
                 node.IsLand = identity.IsLand;
                 node.IsOwnable = identity.IsOwnable;
                 node.IsCaptured = true;
