@@ -1,4 +1,4 @@
-name: Core static checks
+name: Core and runtime source checks
 
 on:
   push:
@@ -7,12 +7,19 @@ on:
     branches: ["main"]
 
 jobs:
-  frontline-contract:
+  core-build-and-contract:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+      - name: Build game-independent Core assembly
+        run: dotnet build src/AOC.ModernWarfare.Core/AOC.ModernWarfare.Core.csproj --configuration Release --no-restore
       - name: Validate frontline source contract
         run: python tools/validate_frontline_operations_039.py
+      - name: Validate runtime source contract
+        run: python tools/validate_runtime_source_contract.py
