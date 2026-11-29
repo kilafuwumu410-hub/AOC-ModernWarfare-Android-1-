@@ -29,17 +29,30 @@ The prior helper tried to discover generic methods dynamically; that is the exac
 
 Unity's official API docs describe `Application.temporaryCachePath` as the temporary cache directory property in CoreModule. The Android internal path behavior is separately documented in Unity's platform API behavior; this implementation still confirms the actual device path at runtime before staging.
 
-## CI and release status
+## 0.3.17 CI and candidate package verification
 
-0.3.17 source changes are committed. The new CI run must pass all of:
-- Core .NET 10 Release build and behavior tests.
-- Native C++17 syntax + source contracts.
-- HostProbe candidate framework compile.
-- Android NDK r27c ARM64 compile, ELF64/AArch64 and 16 KiB LOAD alignment.
-- All 18 native exports.
-- Candidate modpack CRC and manifest/package checks.
+GitHub Actions run: [#46238391057](https://github.com/kilafuwumu410-hub/AOC-ModernWarfare-Android-1-/actions/runs/46238391057)  
+Commit: `786f64a522e94f08a0a1b69a69fcfae89784b890`
 
-Do not use an older 0.3.16 artifact as a 0.3.17 test package.
+All four CI jobs succeeded:
+- Core .NET 10 Release build and behavior tests: success; Core behavior suite 9/9.
+- Native C++17 syntax and source-contract checks: success.
+- HostProbe candidate framework build and HostProbe/Core DLL compilation: success.
+- Android NDK r27c ARM64 native build, ELF validation, 16 KiB LOAD alignment and all 18 ABI exports: success.
+- Candidate modpack assembly and upload: success.
+
+The exact uploaded candidate ZIP was downloaded and independently checked:
+- File: `AOC_ModernWarfare_0.3.17_Candidate_Modpack.zip`
+- Size: 313,264 bytes.
+- SHA-256: `caa65820f34c3aca9058e415751a9a3046069d043135ab9e167c13f22e955ad5`.
+- ZIP CRC: PASS.
+- Manifest JSON: valid; version `0.3.17-candidate`; package `com.JoySparkGames.AgesofConflict`; `modCount=2`.
+- Contents: HostProbe.dll, Core.dll, and `libaoc_readonly_runtime.so`.
+- Sidecar: ELF64 / AArch64; all three PT_LOAD segments are `0x4000` aligned.
+- Sidecar dynamic dependencies: `libdl.so`, `libm.so`, `libc.so`.
+- HostProbe assembly strings confirm plugin version `0.3.17.0`.
+
+These checks prove that this candidate compiles and packages correctly; they do not prove that the Android device returns the expected `Application.temporaryCachePath` or that Android's dynamic linker will load the copied library on-device.
 
 ## Device validation still required
 
