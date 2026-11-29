@@ -29,6 +29,23 @@ This is the next minimal startup-verification candidate:
 5. Build the actual territory adjacency/ownership graph, detect fully sealed pockets, and verify pocket membership visually.
 6. Only after all read paths are validated, investigate a narrowly scoped gameplay integration for manpower attrition and pocket elimination. The current native bridge is read-only; simulation code alone does not change the game.
 
+## Separate development branch — 0.3.20 LIVE MAP PROBE
+
+The 0.3.20 draft branch is separate from the 0.3.19 managed-only startup baseline. It adds read-only source work for the target APK's Nation / War / LandTile / WarBorder graph:
+
+- Runtime-check `Nation.tiles` and `Nation.occupiedTiles` as `List<LandTile>` before reading elements.
+- Capture LandTile x/y, current owner, land/ownable flags, and four directional neighbor references.
+- Release each tile and neighbor IL2CPP object handle immediately after copying its data into managed records.
+- Treat missing, null, unreadable, neutral, unowned, and non-participant boundaries as unknown rather than hostile.
+- Inspect WarBorder participant IDs and the runtime type of `unitsByTile`; do not assume its contents are soldier counts.
+- Add diagnostic pocket-candidate logic only. The largest connected land component is an unverified mainland heuristic because the true capital/supply root is not yet validated.
+
+This branch is source-level and CI-gated. It is not a phone-tested native diagnostic package. The native bridge is still read-only, and no game state is changed.
+
+See:
+- [4.5.2 APK metadata audit](docs/AOC_4.5.2_METADATA_AUDIT_CN.md)
+- [Runtime integration roadmap](docs/ROADMAP_RUNTIME_INTEGRATION_CN.md)
+
 ## Existing gameplay-independent logic
 The Core project contains prototypes for:
 - Multi-country frontline manpower aggregation.
