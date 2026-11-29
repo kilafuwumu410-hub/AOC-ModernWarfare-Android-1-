@@ -28,7 +28,7 @@ The user's device confirmed that 0.3.17 crashed before the main menu, while the 
 - No .so staging/loading, no libil2cpp acquisition, and no live snapshot capture.
 - The game overlay displays SAFE_MODE_NATIVE_DISABLED.
 
-This package is intended to verify plugin load and startup stability before reintroducing native loading in a separately controlled test.
+This package verifies managed plugin load and startup stability before native loading is reintroduced in a separately controlled test.
 
 ## Build baseline
 
@@ -48,10 +48,10 @@ Those native artifacts are deliberately excluded from the 0.3.18 SAFE MODE packa
 
 ## Remaining gates
 
-- 0.3.18 CI must pass the updated source-contract, HostProbe build, and managed-only packaging checks.
+- The corrected 0.3.18 CI build/package must pass.
 - The candidate HostProbe uses a pinned public NextBep framework build; it is not proven identical to the user's original Launcher v1.0.0-ci.2 assemblies.
 - The user must confirm 0.3.18 reaches the main menu and displays SAFE_MODE_NATIVE_DISABLED.
-- Only after stable managed-only startup should native loading be reintroduced behind a delayed/manual diagnostic gate.
+- Only after a stable managed-only startup should native loading be reintroduced behind a delayed/manual diagnostic gate.
 - Live Nation/War snapshot, actual per-country manpower, in-game encirclement behavior, AI, and HUD integration remain unverified and incomplete.
 
 Do not treat CI success as a phone runtime pass. The safe-mode build intentionally does not read live IL2CPP game data.
