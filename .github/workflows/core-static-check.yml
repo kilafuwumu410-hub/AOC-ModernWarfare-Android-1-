@@ -152,7 +152,11 @@ jobs:
           IL2CPP_MSCORLIB="$(find "$HOME/.nuget/packages/il2cppinterop.referencelibs" external/BepInEx.Android -type f -iname 'Il2Cppmscorlib.dll' -print -quit)"
           test -n "$IL2CPP_MSCORLIB"
           cp "$IL2CPP_MSCORLIB" "$ROOT/interop/Il2Cppmscorlib.dll"
+          IMGUI_MODULE="$(find "$HOME/.nuget/packages/il2cppinterop.referencelibs" external/BepInEx.Android -type f -iname 'UnityEngine.IMGUIModule.dll' -print -quit)"
+          test -n "$IMGUI_MODULE"
+          cp "$IMGUI_MODULE" "$ROOT/interop/UnityEngine.IMGUIModule.dll"
           echo "Staged IL2CPP core reference from $IL2CPP_MSCORLIB"
+          echo "Staged Unity IMGUI reference from $IMGUI_MODULE"
       - name: Compile AOC HostProbe against candidate framework references
         env:
           AOC_BEPINEX_DIR: ${{ github.workspace }}/build/bepinex-candidate
