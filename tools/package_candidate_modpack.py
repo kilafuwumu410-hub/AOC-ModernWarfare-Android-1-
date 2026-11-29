@@ -35,7 +35,7 @@ def main() -> int:
 
         with zipfile.ZipFile(args.hostprobe) as host:
             (plugins / "AOC.ModernWarfare.HostProbe.dll").write_bytes(
-                require_member(host, "/AOC.ModernWarfare.HostProbe.dll")
+                require_member(host, "AOC.ModernWarfare.HostProbe.dll")
             )
 
         manifest = {
