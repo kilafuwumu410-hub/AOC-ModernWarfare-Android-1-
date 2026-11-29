@@ -6,7 +6,7 @@ namespace AOC.ModernWarfare
 {
     /// <summary>
     /// Read-only LandTile graph capture. Nation tile collections must be runtime-verified
-    /// as List<LandTile>; the reader never invokes game methods or writes game state.
+    /// as List&lt;LandTile&gt;; the reader never invokes game methods or writes game state.
     /// </summary>
     public sealed class AocTerritoryGraphSnapshot
     {
@@ -21,6 +21,7 @@ namespace AOC.ModernWarfare
         public int CapturedTileCount { get; internal set; }
         public int PlaceholderTileCount { get; internal set; }
         public int NullNeighborEdgeCount { get; internal set; }
+        public int DuplicateTileReferenceCount { get; internal set; }
         public int UnknownBoundaryNodeCount
         {
             get
@@ -169,7 +170,7 @@ namespace AOC.ModernWarfare
                     finally
                     {
                         tile.Dispose();
-                        tiles[i] = null;
+                        tiles[i] = null!;
                     }
                 }
             }
