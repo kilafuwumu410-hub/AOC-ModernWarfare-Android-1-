@@ -4,51 +4,47 @@ Android MOD source project for **Ages of Conflict: World War Simulator**.
 
 ## Target environment
 
-- Game package: com.JoySparkGames.AgesofConflict
+- Game package: `com.JoySparkGames.AgesofConflict`
 - Inspected game version: 4.5.2 / version code 111
 - Unity: 6000.3.8f1
 - Runtime: IL2CPP, Android ARM64-v8a
-- User-reported loader: BepInEx Android Launcher v1.0.0-ci.2 (exact assembly ABI compatibility remains unverified)
+- User-reported loader: BepInEx Android Launcher v1.0.0-ci.2 (exact assembly ABI compatibility remains a separate device test)
 
 ## Gameplay systems
 
-1. Dynamic manpower aggregation across every country participating on a frontline.
-2. Graph-based encirclement detection and escalating attrition for fully sealed pockets.
-3. More gradual modern frontline operations influenced by supply, terrain, entrenchment and force ratios.
-4. Improved country AI, kept separate from the read-only runtime probe until validated.
+1. Dynamic manpower aggregation across all countries participating on a frontline.
+2. Graph-based encirclement detection and escalating attrition for sealed pockets.
+3. More gradual frontline operations influenced by supply, terrain, entrenchment and force ratios.
+4. Improved country AI.
 
-## Current integration status — 0.3.17 candidate
+## Current development status — 0.3.17 candidate
 
-- Core .NET 10 Release build passed.
-- Core behavior tests pass 9/9.
-- Android NDK r27c built three ARM64 native libraries; all are ELF64/AArch64 and all PT_LOAD segments are 16 KiB aligned.
-- All 18 managed P/Invoke EntryPoints match the native sidecar exports.
-- HostProbe/Core candidate DLLs compiled against a pinned public NextBep framework candidate.
-- CI assembled the candidate modpack with modpack.json and the plugins/ directory.
-- HostProbe includes an in-game read-only diagnostics overlay. UnityEngine.GUI is resolved by reflection at runtime; the target APK metadata contains UnityEngine.IMGUIModule.dll and UnityEngine.GUI.
+The user's device tests established:
+- 0.3.14: plugin component loaded and Unity Update ran, but native sidecar loading from the shared plugin folder failed.
+- 0.3.15: the AndroidJavaObject generic reflection used for app-cache discovery failed with MissingMethodException.
+- 0.3.17 removes the AndroidJavaObject.Call reflection path entirely. It uses Unity's Application.temporaryCachePath from UnityEngine.CoreModule, requires the path to be under /data/ and to contain the target game package, performs a write/delete test, stages the sidecar there, and verifies SHA-256 before loading.
 
-Full successful CI run: [0.3.17 build and package](https://github.com/kilafuwumu410-hub/AOC-ModernWarfare-Android-1-/actions/runs/46235092751).
+The candidate still requires a fresh CI build and a device retest before it can be considered fixed.
 
-See [0.3.17 status and remaining device gates](docs/STATUS_0.3.17_CN.md), [candidate import instructions](docs/MODPACK_IMPORT_0.3.17_CN.md), [APK native export audit](docs/APK_NATIVE_EXPORT_AUDIT_0.3.13.json), and [Unity IMGUI metadata audit](docs/UNITY_IMGUI_MODULE_AUDIT_0.3.17.json).
+## Earlier verified baseline
 
-## Important remaining work
+- Core .NET 10 Release build and 9/9 behavior tests passed.
+- Android NDK r27c built the ARM64 sidecar, IL2CPP export probe and Unity thread library.
+- ELF64/AArch64 and 16 KiB LOAD alignment checks passed.
+- The 18 managed P/Invoke entrypoints matched the sidecar exports.
+- HostProbe/Core candidate DLLs compiled against a pinned public NextBep framework candidate and a candidate package was assembled.
 
-This is not yet a device-verified release.
+These are baseline results from 0.3.14/0.3.15 CI, not yet the 0.3.17 result.
 
-- The candidate HostProbe DLL has not been verified against the exact BepInEx Android Launcher v1.0.0-ci.2 assemblies on the user's phone. The successful build uses a pinned public NextBep source checkout and a temporary upstream-only detour API adaptation.
-- No device screenshot confirms that PLUGIN_LOAD, Unity Update, READONLY_RUNTIME_READY or live GameData/TroopManager snapshot paths actually run.
-- The live reader attempts to discover Nation/War participants and TroopManager visual counters. It does not claim to read actual soldier headcount per country; visual objects are not manpower.
-- Encirclement attrition, casualties and strategic AI remain Core simulation logic. They are not yet connected to in-game map mutation or HUD.
-- Runtime binding remains fail-closed: no gameplay method calls and no game-state writes are enabled.
+See [0.3.17 status](docs/STATUS_0.3.17_CN.md), [0.3.17 candidate import instructions](docs/MODPACK_IMPORT_0.3.17_CN.md), and [Unity IMGUI audit](docs/UNITY_IMGUI_MODULE_AUDIT_0.3.14.json).
 
-Keep IL2CPP access read-only until launcher compatibility, object roots, collection layouts and on-device snapshots are verified.
+## Remaining gates
 
+- 0.3.17 CI build/package must complete successfully.
+- The candidate HostProbe uses a pinned public NextBep framework build; it is not yet proven identical to the user's original Launcher v1.0.0-ci.2 assemblies.
+- No device screenshot yet confirms that the 0.3.17 internal-cache path works or that the native runtime reaches READONLY_RUNTIME_READY.
+- Nation/War participant discovery and TroopManager visual counters still need live snapshot validation; visual objects are not country manpower.
+- Encirclement losses, casualty model and strategic AI remain Core simulation logic. They are not yet connected to in-game map mutation or HUD.
+- Runtime stays read-only and fail-closed. No gameplay method calls, game-state writes, or AI orders are enabled.
 
-## 0.3.17 native loading fix
-
-The 0.3.17 device screenshot confirmed the HostProbe plugin and Unity Update work, but the runtime failed while loading the sidecar from the Launcher plugin folder under shared storage. 0.3.17 now stages the ARM64 .so into the app-private Android code-cache directory (obtained from UnityPlayer.currentActivity.getCodeCacheDir(), with getCacheDir() fallback), verifies SHA-256, and only then calls NativeLibrary.Load. It refuses to dlopen directly from shared storage. This is a targeted fix candidate; it still requires on-device validation.
-
-
-## 0.3.17 native loading fix
-
-The user's 0.3.14 device screenshot confirmed HostProbe and Unity Update work, but the native sidecar failed to load from the Launcher plugin folder under shared storage. 0.3.17 stages the ARM64 sidecar into the app-private Android code-cache directory obtained through UnityPlayer.currentActivity.getCodeCacheDir() (getCacheDir() fallback), verifies SHA-256, and loads only the staged private copy. This is a targeted candidate fix and still requires device validation.
+Do not treat CI success as a phone runtime pass. Keep IL2CPP access read-only until launcher compatibility, object roots, collection layouts and on-device snapshots are verified.
