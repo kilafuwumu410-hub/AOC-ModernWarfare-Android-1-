@@ -37,7 +37,7 @@ HostProbe 的 Unity `OnGUI` 面板显示：
 
 ## 0.3.14 GitHub Actions 完整构建结果
 
-<badge>注意：以下是 CI 构建验证，不是设备实测。</badge>
+**注意：以下是 CI 构建验证，不是设备实测。**
 
 - Core .NET 10 Release 编译：成功。
 - Core 行为测试：9/9 通过。
