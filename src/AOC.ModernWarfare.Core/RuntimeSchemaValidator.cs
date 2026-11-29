@@ -54,9 +54,11 @@ namespace AOC.ModernWarfare
         };
         private static readonly Dictionary<string, string[]> RequiredMethods = new Dictionary<string, string[]>(StringComparer.Ordinal)
         {
-            ["Nation"] = new[] { "IsAtWar", "GetWarEnemies", "GetDisplayCE", "LowCE", "HighCE" },
+            ["Nation"] = new[] { "IsAtWar", "GetWarEnemies", "GetDisplayCE", "DisplayCEtoInternal",
+                "ModifyCE", "IncreaseCE", "DecreaseCE", "LowCE", "HighCE" },
             ["War"] = new[] { "GetInvolvedNations", "GetAttackers", "GetDefenders" },
-            ["TroopManager"] = new[] { "ClearAllTroops" },
+            ["TroopManager"] = new[] { "CEToStep", "UpdateWarBorder", "CreateUnitGO", "MakeReinforcementUnit",
+                "AddReinforcements", "TryReinforceSide", "SendReinforcements", "ClearAllTroops" },
             ["NationLogic"] = new[] { "Attack", "Move" }
         };
         private static readonly Dictionary<string, int> RequiredMethodParameterCounts = new Dictionary<string, int>(StringComparer.Ordinal)
@@ -72,6 +74,20 @@ namespace AOC.ModernWarfare
             ["TroopManager.AddReinforcements"] = 1,
             ["TroopManager.TryReinforceSide"] = 3,
             ["TroopManager.SendReinforcements"] = 2
+        };
+        private static readonly Dictionary<string, bool> RequiredMethodStaticState = new Dictionary<string, bool>(StringComparer.Ordinal)
+        {
+            ["Nation.DisplayCEtoInternal"] = true,
+            ["Nation.ModifyCE"] = false,
+            ["Nation.IncreaseCE"] = false,
+            ["Nation.DecreaseCE"] = false,
+            ["TroopManager.CEToStep"] = false,
+            ["TroopManager.UpdateWarBorder"] = false,
+            ["TroopManager.CreateUnitGO"] = false,
+            ["TroopManager.MakeReinforcementUnit"] = false,
+            ["TroopManager.AddReinforcements"] = false,
+            ["TroopManager.TryReinforceSide"] = false,
+            ["TroopManager.SendReinforcements"] = false
         };
         private static readonly string[] ExpectedClasses =
         {
@@ -171,15 +187,17 @@ namespace AOC.ModernWarfare
                     string methodKey = pair.Key + "." + methodName;
                     int expectedParameterCount = RequiredMethodParameterCounts.TryGetValue(methodKey, out int count) ? count : 0;
                     bool unique = found.Count == 1;
-                    bool instance = unique && !found[0].IsStatic;
+                    bool expectedStatic = RequiredMethodStaticState.TryGetValue(methodKey, out bool staticValue) && staticValue;
+                    bool staticStateMatches = unique && found[0].IsStatic == expectedStatic;
                     bool parameterCountMatches = unique && found[0].Parameters.Count == expectedParameterCount;
-                    bool valid = unique && instance && parameterCountMatches;
+                    bool valid = unique && staticStateMatches && parameterCountMatches;
+                    string expectedKind = expectedStatic ? "static" : "instance";
                     string detail = found.Count == 0 ? "runtime method missing" :
                         found.Count > 1 ? "overloaded method name; refusing ambiguous match" :
-                        !instance ? "method is static; expected instance method" :
+                        !staticStateMatches ? "method static/instance state differs from verified " + expectedKind + " contract" :
                         !parameterCountMatches ? "parameter count " + found[0].Parameters.Count +
                             " differs from verified expected count " + expectedParameterCount :
-                        "unique instance method with expected parameter count; return ABI and invocation safety still require review";
+                        "unique " + expectedKind + " method with expected parameter count; return ABI and invocation safety still require review";
                     Add(report, methodKey, "method", valid, detail);
                 }
             }
