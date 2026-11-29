@@ -50,6 +50,8 @@ The 0.3.20 branch adds a read-only LandTile graph reader:
 Build a stable mapping from live game data to mod-side country and front IDs.
 
 - Identify a verified source for each country's actual troop/manpower value.
+- The 4.5.2 metadata exposes `NationBase.combatEfficiency`, `Nation.GetDisplayCE` and `TroopManager.CEToStep`; these form a combat-efficiency / troop-visual pipeline, not yet a confirmed soldier headcount.
+- 0.3.20 adds raw CombatEfficiency Score sums for all participants on each war side. Label this as a score, never as people or soldiers.
 - Aggregate all participating friendly countries and all participating enemy countries on each front.
 - Keep actual manpower, combat efficiency, owned tile counts, reinforcements and visual troop objects as distinct values.
 - TroopManager.unitsCount / marchersCount are global object counters, not per-country soldier counts.
@@ -97,6 +99,7 @@ Do not directly write raw IL2CPP object memory based only on field names or offs
 | Multi-country manpower aggregation | Core simulation logic exists; no verified live manpower source |
 | Reserve/deployment/loss model | Core simulation logic exists; not applied to game state |
 | Nation / War reader | Source exists; native runtime and device schema validation still gated |
+| Front combat-efficiency score | 0.3.20 aggregates NationBase.combatEfficiency across war participants; score semantics / UI conversion still need device validation |
 | Nation tiles / occupiedTiles | 0.3.20 reader added; runtime collection type not yet device-verified |
 | LandTile graph | 0.3.20 read-only reader added; runtime read and topology validation pending |
 | Pocket candidate detector | Core graph algorithm and conservative unknown-boundary gates; live graph not tested |
