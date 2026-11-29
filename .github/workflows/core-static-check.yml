@@ -113,8 +113,28 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: "10.0.x"
+      - name: Adapt upstream hook provider to restored Il2CppInterop API (candidate build only)
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          path = Path("external/BepInEx.Android/Runtimes/Unity/BepInEx.Unity.IL2CPP/Hook/NativeDetourProvider.cs")
+          source = path.read_text(encoding="utf-8-sig")
+          old = "Create<TDelegate>(IntPtr original, TDelegate target, bool specialReturnBuffer) where TDelegate : Delegate"
+          new = "Create<TDelegate>(nint original, TDelegate target) where TDelegate : Delegate"
+          if old not in source:
+              raise SystemExit("Expected upstream NativeDetourProvider signature not found; refusing blind patch.")
+          source = source.replace(old, new, 1)
+          old_call = "new NativeDetour(original, target, specialReturnBuffer)"
+          new_call = "new NativeDetour(original, target)"
+          if old_call not in source:
+              raise SystemExit("Expected upstream NativeDetour constructor call not found.")
+          source = source.replace(old_call, new_call, 1)
+          path.write_text(source, encoding="utf-8")
+          print("Patched only temporary NextBep checkout for current restored IDetourProvider interface.")
+          PY
       - name: Build public NextBep BepInEx framework (candidate reference)
-        run: dotnet build external/BepInEx.Android/BepInEx.sln --configuration Release_Unity
+        run: dotnet build external/BepInEx.Android/Runtimes/Unity/BepInEx.Unity.IL2CPP/BepInEx.Unity.IL2CPP.csproj --configuration Release
       - name: Stage candidate framework references
         shell: bash
         run: |
