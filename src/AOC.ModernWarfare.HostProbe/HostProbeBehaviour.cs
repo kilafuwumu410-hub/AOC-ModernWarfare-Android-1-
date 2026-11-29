@@ -201,7 +201,7 @@ namespace AOC.ModernWarfare.HostProbe
                 }
                 float width = Math.Max(260f, Math.Min(Screen.width - 24f, 560f));
                 float left = 12f, top = 42f;
-                InvokeGui(_guiBoxMethod!, new Rect(left, top, width, 148f), "AOC Modern Warfare 0.3.17 — DIAGNOSTICS");
+                InvokeGui(_guiBoxMethod!, new Rect(left, top, width, 148f), "AOC Modern Warfare 0.3.18 — SAFE MODE");
                 InvokeGui(_guiLabelMethod!, new Rect(left + 12f, top + 28f, width - 24f, 22f),
                     "Plugin component: ACTIVE | Unity Update: " + (_firstUpdateLogged ? "OK" : "WAITING"));
                 InvokeGui(_guiLabelMethod!, new Rect(left + 12f, top + 51f, width - 24f, 22f),
