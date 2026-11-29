@@ -17,7 +17,7 @@ Android MOD source project for **Ages of Conflict: World War Simulator**.
 3. More gradual modern frontline operations influenced by supply, terrain, entrenchment and force ratios.
 4. Improved country AI, kept separate from the read-only runtime probe until validated.
 
-## Current integration status — 0.3.14 candidate
+## Current integration status — 0.3.15 candidate
 
 - Core .NET 10 Release build passed.
 - Core behavior tests pass 9/9.
@@ -27,9 +27,9 @@ Android MOD source project for **Ages of Conflict: World War Simulator**.
 - CI assembled the candidate modpack with modpack.json and the plugins/ directory.
 - HostProbe includes an in-game read-only diagnostics overlay. UnityEngine.GUI is resolved by reflection at runtime; the target APK metadata contains UnityEngine.IMGUIModule.dll and UnityEngine.GUI.
 
-Full successful CI run: [0.3.14 build and package](https://github.com/kilafuwumu410-hub/AOC-ModernWarfare-Android-1-/actions/runs/46235092751).
+Full successful CI run: [0.3.15 build and package](https://github.com/kilafuwumu410-hub/AOC-ModernWarfare-Android-1-/actions/runs/46235092751).
 
-See [0.3.14 status and remaining device gates](docs/STATUS_0.3.14_CN.md), [candidate import instructions](docs/MODPACK_IMPORT_0.3.14_CN.md), [APK native export audit](docs/APK_NATIVE_EXPORT_AUDIT_0.3.13.json), and [Unity IMGUI metadata audit](docs/UNITY_IMGUI_MODULE_AUDIT_0.3.14.json).
+See [0.3.15 status and remaining device gates](docs/STATUS_0.3.15_CN.md), [candidate import instructions](docs/MODPACK_IMPORT_0.3.15_CN.md), [APK native export audit](docs/APK_NATIVE_EXPORT_AUDIT_0.3.13.json), and [Unity IMGUI metadata audit](docs/UNITY_IMGUI_MODULE_AUDIT_0.3.15.json).
 
 ## Important remaining work
 
@@ -42,3 +42,8 @@ This is not yet a device-verified release.
 - Runtime binding remains fail-closed: no gameplay method calls and no game-state writes are enabled.
 
 Keep IL2CPP access read-only until launcher compatibility, object roots, collection layouts and on-device snapshots are verified.
+
+
+## 0.3.15 native loading fix
+
+The 0.3.14 device screenshot confirmed the HostProbe plugin and Unity Update work, but the runtime failed while loading the sidecar from the Launcher plugin folder under shared storage. 0.3.15 now stages the ARM64 .so into the app-private Android code-cache directory (obtained from UnityPlayer.currentActivity.getCodeCacheDir(), with getCacheDir() fallback), verifies SHA-256, and only then calls NativeLibrary.Load. It refuses to dlopen directly from shared storage. This is a targeted fix candidate; it still requires on-device validation.
