@@ -1,0 +1,202 @@
+name: Core and Android ARM64 runtime checks
+
+on:
+  push:
+    branches: ["main", "integration/**"]
+  pull_request:
+    branches: ["main"]
+
+# Keep only the newest validation attempt for a branch/PR ref. This prevents
+# queued commits from consuming runners after a newer source revision exists.
+concurrency:
+  group: aocmw-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  core-build-and-contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+      - name: Build game-independent Core assembly
+        run: dotnet build src/AOC.ModernWarfare.Core/AOC.ModernWarfare.Core.csproj --configuration Release
+      - name: Run Core behavior tests
+        run: dotnet run --project tests/AOC.ModernWarfare.Core.Tests/AOC.ModernWarfare.Core.Tests.csproj --configuration Release
+      - name: Validate native source syntax
+        run: |
+          c++ -std=c++17 -Wall -Wextra -Wpedantic -pthread -fsyntax-only native/aoc_readonly_runtime.cpp
+          c++ -std=c++17 -Wall -Wextra -Wpedantic -fsyntax-only native/aoc_il2cpp_probe.cpp
+          c++ -std=c++17 -Wall -Wextra -Wpedantic -pthread -fsyntax-only native/unity/aoc_unity_main_thread.cpp
+      - name: Validate frontline source contract
+        run: python tools/validate_frontline_operations_039.py
+      - name: Validate runtime source contract
+        run: python tools/validate_runtime_source_contract.py
+
+  android-arm64-native:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+      - name: Install Android NDK r27c
+        shell: bash
+        run: |
+          sdkmanager --install "ndk;27.2.12479018"
+          echo "ANDROID_NDK_HOME=$ANDROID_SDK_ROOT/ndk/27.2.12479018" >> "$GITHUB_ENV"
+      - name: Configure Android ARM64 CMake
+        run: |
+          cmake -S native/android -B build/android-arm64 \
+            -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake" \
+            -DANDROID_ABI=arm64-v8a \
+            -DANDROID_PLATFORM=android-28 \
+            -DCMAKE_BUILD_TYPE=Release
+      - name: Build Android native libraries
+        run: |
+          cmake --build build/android-arm64 --target aoc_readonly_runtime aoc_il2cpp_probe aoc_unity_main_thread --parallel
+      - name: Verify ARM64 ELF and 16 KiB LOAD alignment
+        shell: bash
+        run: |
+          set -euo pipefail
+          READELF="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
+          for library in \
+            build/android-arm64/libaoc_readonly_runtime.so \
+            build/android-arm64/libaoc_il2cpp_probe.so \
+            build/android-arm64/libaoc_unity_main_thread.so; do
+            test -f "$library"
+            "$READELF" -h "$library" | grep -q "Machine:.*AArch64"
+            alignments="$("$READELF" -lW "$library" | awk '$1 == "LOAD" { print $NF }')"
+            test -n "$alignments"
+            while read -r alignment; do
+              test "$alignment" = "0x4000"
+            done <<< "$alignments"
+            echo "PASS: $library is AArch64 and every LOAD segment is 16 KiB aligned"
+          done
+          NM="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-nm"
+          RUNTIME="build/android-arm64/libaoc_readonly_runtime.so"
+          symbols="$("$NM" -D --defined-only "$RUNTIME" | awk '{ print $NF }')"
+          for symbol in \
+            aoc_rt_abi_version_v1 aoc_rt_build_id_v1 aoc_rt_initialize_v1 \
+            aoc_rt_mark_unity_main_thread_v1 aoc_rt_shutdown_v1 aoc_rt_capture_object_v1 \
+            aoc_rt_find_unique_scene_object_v1 aoc_rt_release_handle_v1 \
+            aoc_rt_get_class_name_v1 aoc_rt_get_field_type_v1 \
+            aoc_rt_read_int32_field_v1 aoc_rt_read_bool_field_v1 \
+            aoc_rt_read_string_field_v1 aoc_rt_read_object_field_v1 \
+            aoc_rt_read_static_object_field_v1 aoc_rt_read_object_list_field_v1 \
+            aoc_rt_read_int32_list_field_v1 aoc_rt_status_name_v1; do
+            grep -Fxq "$symbol" <<< "$symbols"
+          done
+          echo "PASS: all 18 native ABI exports required by the managed bridge are present"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: aoc-modern-warfare-0.3.18-arm64-native-ci
+          path: |
+            build/android-arm64/libaoc_readonly_runtime.so
+            build/android-arm64/libaoc_il2cpp_probe.so
+            build/android-arm64/libaoc_unity_main_thread.so
+          if-no-files-found: error
+          retention-days: 7
+
+  hostprobe-candidate-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: NextBep/BepInEx.Android
+          ref: 9d35aae70b48b4f014202d80569e550e37d13e49
+          path: external/BepInEx.Android
+          lfs: true
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+      - name: Adapt upstream hook provider to restored Il2CppInterop API (candidate build only)
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          path = Path("external/BepInEx.Android/Runtimes/Unity/BepInEx.Unity.IL2CPP/Hook/NativeDetourProvider.cs")
+          source = path.read_text(encoding="utf-8-sig")
+          old = "Create<TDelegate>(IntPtr original, TDelegate target, bool specialReturnBuffer) where TDelegate : Delegate"
+          new = "Create<TDelegate>(nint original, TDelegate target) where TDelegate : Delegate"
+          if old not in source:
+              raise SystemExit("Expected upstream NativeDetourProvider signature not found; refusing blind patch.")
+          source = source.replace(old, new, 1)
+          old_call = "new NativeDetour(original, target, specialReturnBuffer)"
+          new_call = "new NativeDetour(original, target)"
+          if old_call not in source:
+              raise SystemExit("Expected upstream NativeDetour constructor call not found.")
+          source = source.replace(old_call, new_call, 1)
+          path.write_text(source, encoding="utf-8")
+          print("Patched only temporary NextBep checkout for current restored IDetourProvider interface.")
+          PY
+      - name: Build public NextBep BepInEx framework (candidate reference)
+        run: dotnet build external/BepInEx.Android/BepInEx.sln --configuration Release_Unity -p:GeneratePackageOnBuild=false
+      - name: Stage candidate framework references
+        shell: bash
+        run: |
+          set -euo pipefail
+          OUT="external/BepInEx.Android/bin/Unity.IL2CPP"
+          ROOT="$GITHUB_WORKSPACE/build/bepinex-candidate"
+          mkdir -p "$ROOT/core" "$ROOT/interop"
+          for name in BepInEx.Core.dll BepInEx.Unity.IL2CPP.dll Il2CppInterop.Runtime.dll; do
+            test -f "$OUT/$name"
+            cp "$OUT/$name" "$ROOT/core/$name"
+          done
+          UNITY_DLL="external/BepInEx.Android/Runtimes/Unity/BepInEx.Unity.IL2CPP/lib/UnityEngine.CoreModule.dll"
+          test -f "$UNITY_DLL"
+          cp "$UNITY_DLL" "$ROOT/interop/UnityEngine.CoreModule.dll"
+          IL2CPP_MSCORLIB="$(find "$HOME/.nuget/packages/il2cppinterop.referencelibs" external/BepInEx.Android -type f -iname 'Il2Cppmscorlib.dll' -print -quit)"
+          test -n "$IL2CPP_MSCORLIB"
+          cp "$IL2CPP_MSCORLIB" "$ROOT/interop/Il2Cppmscorlib.dll"
+          echo "Staged IL2CPP core reference from $IL2CPP_MSCORLIB"
+      - name: Compile AOC HostProbe against candidate framework references
+        env:
+          AOC_BEPINEX_DIR: ${{ github.workspace }}/build/bepinex-candidate
+        run: dotnet build src/AOC.ModernWarfare.HostProbe/AOC.ModernWarfare.HostProbe.csproj --configuration Release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: aoc-modern-warfare-0.3.18-hostprobe-candidate
+          path: |
+            src/AOC.ModernWarfare.HostProbe/bin/Release/net10.0/AOC.ModernWarfare.HostProbe.dll
+            src/AOC.ModernWarfare.Core/bin/Release/netstandard2.1/AOC.ModernWarfare.Core.dll
+          if-no-files-found: error
+          retention-days: 7
+
+  candidate-modpack:
+    runs-on: ubuntu-latest
+    needs: [hostprobe-candidate-build]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v4
+        with:
+          name: aoc-modern-warfare-0.3.18-hostprobe-candidate
+          path: artifacts/hostprobe
+      - name: Package managed-only safe-mode modpack
+        shell: bash
+        run: |
+          set -euo pipefail
+          (cd artifacts/hostprobe && zip -qr ../hostprobe.zip .)
+          python tools/package_candidate_modpack.py \
+            --hostprobe artifacts/hostprobe.zip \
+            --output build/AOC_ModernWarfare_0.3.18_SafeMode_Modpack.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: aoc-modern-warfare-0.3.18-safe-mode-modpack
+          path: |
+            build/AOC_ModernWarfare_0.3.18_SafeMode_Modpack.zip
+            build/AOC_ModernWarfare_0.3.18_SafeMode_Modpack.zip.sha256
+          if-no-files-found: error
+          retention-days: 7
