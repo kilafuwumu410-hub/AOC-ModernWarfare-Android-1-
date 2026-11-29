@@ -19,6 +19,8 @@ namespace AOC.ModernWarfare.HostProbe
         public string Status { get; private set; } = "NATIVE_DIAGNOSTIC_OFF";
         public string Summary { get; private set; } = "Not started";
         public string FrontlineSummary { get; private set; } = "Frontline data not captured";
+        public string PocketSummary { get; private set; } = "Pocket scan not run";
+        public string WarBorderSummary { get; private set; } = "WarBorder data not captured";
         public string ErrorSummary { get; private set; } = string.Empty;
         public string LastDiagnosticLine { get; private set; } = string.Empty;
         public AocLiveGameSnapshot? LatestSnapshot { get; private set; }
@@ -74,6 +76,8 @@ namespace AOC.ModernWarfare.HostProbe
                 " | Map nodes " + graphNodes;
 
             FrontlineSummary = BuildFrontlineSummary(snapshot);
+            WarBorderSummary = BuildWarBorderSummary(snapshot);
+            PocketSummary = includeTerritoryGraph ? BuildPocketSummary(snapshot) : "Pocket check: map scan not requested";
             var errorParts = new List<string>();
             if (!string.IsNullOrWhiteSpace(snapshot.GameDataError))
                 errorParts.Add(snapshot.GameDataError);
@@ -104,12 +108,65 @@ namespace AOC.ModernWarfare.HostProbe
         private static string BuildFrontlineSummary(AocLiveGameSnapshot snapshot)
         {
             if (snapshot.WarSectors.Count == 0) return "No active war sectors detected";
-            FrontlineSector sector = snapshot.WarSectors[0];
-            string friendly = string.Join(",", sector.FriendlyNationIds);
-            string enemy = string.Join(",", sector.EnemyNationIds);
-            return "War 0 A[" + friendly + "] CE " +
-                sector.FriendlyCombatEfficiencyScore + " : D[" + enemy + "] CE " +
-                sector.EnemyCombatEfficiencyScore + " (score, not soldiers)";
+            var lines = new List<string>();
+            int count = Math.Min(3, snapshot.WarSectors.Count);
+            for (int i = 0; i < count; i++)
+            {
+                FrontlineSector sector = snapshot.WarSectors[i];
+                lines.Add(sector.Id + " A[" + string.Join(",", sector.FriendlyNationIds) +
+                    "] CE " + sector.FriendlyCombatEfficiencyScore +
+                    " : D[" + string.Join(",", sector.EnemyNationIds) +
+                    "] CE " + sector.EnemyCombatEfficiencyScore);
+            }
+            return string.Join(" | ", lines) + " (CE score, not soldiers)";
+        }
+
+        private static string BuildWarBorderSummary(AocLiveGameSnapshot snapshot)
+        {
+            if (snapshot.Troops == null) return "WarBorder: unavailable";
+            if (snapshot.Troops.WarBorders.Count == 0) return "WarBorder: none captured";
+            var lines = new List<string>();
+            int count = Math.Min(4, snapshot.Troops.WarBorders.Count);
+            for (int i = 0; i < count; i++)
+            {
+                AocWarBorderSnapshot border = snapshot.Troops.WarBorders[i];
+                lines.Add(border.NationId + "-" + border.EnemyNationId + "=" +
+                    (string.IsNullOrWhiteSpace(border.UnitsByTileRuntimeType) ? "type?" : border.UnitsByTileRuntimeType));
+            }
+            return "WarBorder unitsByTile: " + string.Join(" ; ", lines);
+        }
+
+        private static string BuildPocketSummary(AocLiveGameSnapshot snapshot)
+        {
+            if (snapshot.GameData == null) return "Pocket check unavailable: GameData missing";
+            if (!snapshot.GameData.Territories.CanClassifyPockets)
+                return "Pocket check unavailable: map graph incomplete";
+            int components = 0;
+            int sealedCandidates = 0;
+            int unknownEdges = 0;
+            var examples = new List<string>();
+            foreach (AocRuntimeWar war in snapshot.GameData.Wars)
+            {
+                foreach (AocRuntimeNation nation in snapshot.GameData.Nations)
+                {
+                    if (nation.Destroyed) continue;
+                    List<PocketResult> candidates = snapshot.GameData.DetectPocketCandidates(war, nation.Id);
+                    foreach (PocketResult pocket in candidates)
+                    {
+                        components++;
+                        unknownEdges += pocket.UnknownBoundaryEdgeCount;
+                        if (pocket.IsFullySealed) sealedCandidates++;
+                        if (examples.Count < 3)
+                            examples.Add(nation.Id + ":" + pocket.TerritoryIds.Count +
+                                " tiles/" + (pocket.IsFullySealed ? "sealed-candidate" : "open-or-unknown"));
+                    }
+                }
+            }
+            return "Heuristic pockets: " + components +
+                " | sealed candidates: " + sealedCandidates +
+                " | unknown edges: " + unknownEdges +
+                (examples.Count == 0 ? string.Empty : " | " + string.Join(", ", examples)) +
+                " (not confirmed encirclements)";
         }
 
         private static string Limit(string value, int max)
