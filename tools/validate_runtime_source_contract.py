@@ -44,6 +44,11 @@ checks["native activation attempt is one-shot per process"] = "_diagnosticAttemp
 checks["diagnostic session marks its Unity main thread"] = "MarkCurrentThreadAsUnityMainThread" in session
 checks["native sidecar is staged to private app cache"] = "Application.temporaryCachePath" in bootstrap and "StagePrivateCopy" in bootstrap
 checks["manual session uses the versioned Core bridge"] = "new AocLiveSnapshotCoordinator(runtime)" in session
+checks["overlay displays WarBorder runtime field types"] = "WarBorderSummary" in session and "WarBorder unitsByTile:" in session
+checks["overlay reports multi-war CE summaries without calling them soldiers"] = "BuildFrontlineSummary" in session and "CE score, not soldiers" in session
+checks["pocket candidates are only computed after the explicit map scan"] = "BuildPocketSummary(snapshot)" in session and "includeTerritoryGraph ? BuildPocketSummary" in session
+checks["pocket analysis has a per-scan work bound"] = "maxNationWarPairs = 8" in session and "skippedNationWarPairs" in session
+checks["UI shows pocket and WarBorder diagnostics"] = "PocketSummary" in host and "WarBorderSummary" in host
 
 update_start = host.find("private void Update()")
 update_end = host.find("private void OnGUI()", update_start + 1)
