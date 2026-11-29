@@ -33,6 +33,7 @@ checks["HostProbe has no IL2CPP runtime bridge"] = "Il2CppReadOnlyRuntime" not i
 checks["HostProbe has no worker-thread startup path"] = "System.Threading" not in host and "new Thread" not in host and "ThreadPool" not in host
 checks["HostProbe has no filesystem trace side effect"] = "AocProbeFileTrace" not in (host + plugin)
 checks["HostProbe no longer depends on Core assembly"] = "ProjectReference" not in project and "AOC.ModernWarfare.Core.csproj" not in project
+checks["legacy native bootstrap excluded from baseline compile"] = '<Compile Remove="AocNativeLibraryBootstrap.cs" />' in project
 checks["plugin load marker is emitted"] = "[AOC-MW-MANAGED-BASELINE] PLUGIN_LOAD" in plugin
 
 update_start = host.find("private void Update()")
