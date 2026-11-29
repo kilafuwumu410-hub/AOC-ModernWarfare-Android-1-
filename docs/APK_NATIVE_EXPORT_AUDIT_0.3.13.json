@@ -1,0 +1,24 @@
+{
+  "audit": "AOC Modern Warfare 0.3.13 APK native contract audit",
+  "target": {
+    "package": "com.JoySparkGames.AgesofConflict",
+    "game_version": "4.5.2",
+    "unity_version": "6000.3.8f1",
+    "metadata_version": 39
+  },
+  "library": {
+    "name": "libil2cpp.so",
+    "size_bytes": 82924720,
+    "sha256": "cad04cb0b944fd3dcba3909d0b0a94ac6af4660d6e2fdf7d623dd0d963ceea72",
+    "elf_class": "ELF64",
+    "elf_type": "DYN (Shared object file)",
+    "machine": "AArch64",
+    "build_id": "5faf4f40e70bb8bc213060970da7143f5902df89",
+    "load_segment_alignments": ["0x4000", "0x4000", "0x4000", "0x4000"]
+  },
+  "required_symbol_count": 42,
+  "resolved_symbol_count": 42,
+  "missing_symbols": [],
+  "result": "PASS",
+  "scope": "Verifies only the target APK's actual libil2cpp.so ELF architecture, 16 KiB LOAD alignment and dlsym exports. It does not compile or run the MOD."
+}
