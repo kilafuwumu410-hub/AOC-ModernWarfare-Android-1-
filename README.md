@@ -48,3 +48,10 @@ See [0.3.17 status](docs/STATUS_0.3.17_CN.md), [0.3.17 candidate import instruct
 - Runtime stays read-only and fail-closed. No gameplay method calls, game-state writes, or AI orders are enabled.
 
 Do not treat CI success as a phone runtime pass. Keep IL2CPP access read-only until launcher compatibility, object roots, collection layouts and on-device snapshots are verified.
+
+
+## 0.3.17 build verification
+
+The 0.3.17 CI build and candidate package passed all four jobs. Core behavior tests: 9/9. HostProbe candidate compile: PASS. Android NDK r27c ARM64 native build and 16 KiB ELF alignment: PASS. Candidate package CRC and manifest verification: PASS. [Verified build #46238391057](https://github.com/kilafuwumu410-hub/AOC-ModernWarfare-Android-1-/actions/runs/46238391057).
+
+The Android internal-cache path and native dlopen still require the user's device retest; CI is not a phone runtime pass.
