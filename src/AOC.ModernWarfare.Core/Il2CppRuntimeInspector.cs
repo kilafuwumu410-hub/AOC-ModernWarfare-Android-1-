@@ -38,7 +38,7 @@ namespace AOC.ModernWarfare
         [DllImport(Il2Cpp, CallingConvention = CallingConvention.Cdecl, EntryPoint = "il2cpp_free")] private static extern void Il2CppFree(IntPtr memory);
         private static readonly HashSet<string> TargetTypes = new HashSet<string>(StringComparer.Ordinal)
         {
-            "Nation", "NationBase", "War", "BattleLogic", "WarBorder", "NationLogic", "Map", "GameData",
+            "Nation", "NationBase", "War", "BattleLogic", "WarBorder", "NationLogic", "Map", "LandTile", "GameData",
             "Session", "State_ActiveGame", "BaseState", "BaseStateMachine", "TroopManager", "March",
             "ReinforcementUnit", "TroopSettingsUI", "PersistentDataManager", "DataCollection"
         };
