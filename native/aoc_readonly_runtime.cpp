@@ -156,7 +156,7 @@ AOC_EXPORT int aoc_rt_abi_version_v1(){return 1;}
 #else
 #define AOC_BUILD_TARGET "host-test"
 #endif
-AOC_EXPORT const char* aoc_rt_build_id_v1(){return "AOCMW-0.3.17;abi=1;package=com.JoySparkGames.AgesofConflict;game=4.5.2;unity=6000.3.8f1;metadata=39;target=" AOC_BUILD_TARGET;}
+AOC_EXPORT const char* aoc_rt_build_id_v1(){return "AOCMW-0.3.21;abi=1;package=com.JoySparkGames.AgesofConflict;game=4.5.2;unity=6000.3.8f1;metadata=39;target=" AOC_BUILD_TARGET;}
 AOC_EXPORT int aoc_rt_initialize_v1(void* existing){
  std::lock_guard<std::mutex> lock(g_mutex);if(g_ready)return OK;void* lib=existing;bool owns=false;
  if(!lib){lib=dlopen("libil2cpp.so",RTLD_NOW|RTLD_LOCAL);owns=lib!=nullptr;}if(!lib)return ERR_NATIVE_API_MISSING;

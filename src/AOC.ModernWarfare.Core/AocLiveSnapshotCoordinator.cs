@@ -74,12 +74,12 @@ namespace AOC.ModernWarfare
             _gameReader = new AocGameDataSnapshotReader(runtime);
             _troopReader = new AocTroopManagerSnapshotReader(runtime);
         }
-        public AocLiveGameSnapshot CaptureFromScene()
+        public AocLiveGameSnapshot CaptureFromScene(bool includeTerritoryGraph = true)
         {
             var snapshot = new AocLiveGameSnapshot { CapturedAtUtc = DateTime.UtcNow };
             try
             {
-                AocGameRuntimeSnapshot gameData = _gameReader.CaptureFromScenePersistentDataManager();
+                AocGameRuntimeSnapshot gameData = _gameReader.CaptureFromScenePersistentDataManager(includeTerritoryGraph);
                 snapshot.GameData = gameData;
                 snapshot.WarSectors.AddRange(gameData.CreateWarParticipantSectors());
             }

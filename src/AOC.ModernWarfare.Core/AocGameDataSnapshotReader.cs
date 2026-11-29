@@ -119,11 +119,11 @@ namespace AOC.ModernWarfare
     {
         private readonly Il2CppReadOnlyRuntime _runtime;
         public AocGameDataSnapshotReader(Il2CppReadOnlyRuntime runtime) { _runtime = runtime ?? throw new ArgumentNullException(nameof(runtime)); }
-        public AocGameRuntimeSnapshot CaptureFromScenePersistentDataManager()
+        public AocGameRuntimeSnapshot CaptureFromScenePersistentDataManager(bool includeTerritoryGraph = true)
         {
             using (Il2CppObjectHandle manager = _runtime.FindUniqueSceneObject("PersistentDataManager"))
             using (Il2CppObjectHandle data = _runtime.ReadObject(manager, "dataCollection", "DataCollection"))
-            using (Il2CppObjectHandle gameData = _runtime.ReadObject(data, "gameData", "GameData")) return Capture(gameData);
+            using (Il2CppObjectHandle gameData = _runtime.ReadObject(data, "gameData", "GameData")) return Capture(gameData, includeTerritoryGraph);
         }
         public AocGameRuntimeSnapshot CaptureFromUniqueStaticRoot(RuntimeInventory inventory)
         {
@@ -134,7 +134,7 @@ namespace AOC.ModernWarfare
             if (roots == null) throw new ArgumentNullException(nameof(roots));
             using (Il2CppObjectHandle gameData = _runtime.CaptureFromHostRoot(roots, AocGameDataRootKeys.GameData, "GameData")) return Capture(gameData);
         }
-        public AocGameRuntimeSnapshot Capture(Il2CppObjectHandle gameData)
+        public AocGameRuntimeSnapshot Capture(Il2CppObjectHandle gameData, bool includeTerritoryGraph = true)
         {
             if (gameData == null) throw new ArgumentNullException(nameof(gameData));
             string actual = _runtime.GetClassName(gameData);
@@ -173,22 +173,26 @@ namespace AOC.ModernWarfare
                     snapshot.Wars.Add(item);
                 }
 
-                // Capture tile ownership and neighbor references while the Nation object handles
-                // are still alive. Failure is reported as graph data, not as a fake empty map.
-                try
+                // Full map capture is opt-in because a large LandTile graph can be expensive.
+                // The default live refresh reads only Nation / War data; the user explicitly
+                // requests the one-shot territory scan from the diagnostic overlay.
+                if (includeTerritoryGraph)
                 {
-                    snapshot.Territories = new AocTerritoryGraphSnapshotReader(_runtime).Capture(nationHandles);
-                    foreach (AocRuntimeNation nation in snapshot.Nations)
+                    try
                     {
-                        if (snapshot.Territories.OwnedTileListCounts.TryGetValue(nation.Id, out int owned))
-                            nation.OwnedTileCount = owned;
-                        if (snapshot.Territories.OccupiedTileListCounts.TryGetValue(nation.Id, out int occupied))
-                            nation.OccupiedTileCount = occupied;
+                        snapshot.Territories = new AocTerritoryGraphSnapshotReader(_runtime).Capture(nationHandles);
+                        foreach (AocRuntimeNation nation in snapshot.Nations)
+                        {
+                            if (snapshot.Territories.OwnedTileListCounts.TryGetValue(nation.Id, out int owned))
+                                nation.OwnedTileCount = owned;
+                            if (snapshot.Territories.OccupiedTileListCounts.TryGetValue(nation.Id, out int occupied))
+                                nation.OccupiedTileCount = occupied;
+                        }
                     }
-                }
-                catch (Exception ex)
-                {
-                    snapshot.Territories.Errors.Add("Territory graph capture failed: " + ex.GetType().FullName + ": " + ex.Message);
+                    catch (Exception ex)
+                    {
+                        snapshot.Territories.Errors.Add("Territory graph capture failed: " + ex.GetType().FullName + ": " + ex.Message);
+                    }
                 }
             }
             finally { DisposeHandles(nationHandles); DisposeHandles(warHandles); }

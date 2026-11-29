@@ -111,3 +111,21 @@ Do not directly write raw IL2CPP object memory based only on field names or offs
 ## Definition of done
 
 The feature is not called “actually integrated” until a real game save demonstrates the live HUD values and game-side state changes, and the result survives save/reload. CI builds and synthetic Core tests validate code, not device integration.
+
+
+## 0.3.21 manual live diagnostic candidate
+
+The user has confirmed that the 0.3.19 managed baseline can enter and play the game. The separate 0.3.21 branch now packages the Core assembly and ARM64 read-only sidecar behind an explicit in-game button.
+
+- Native loading is not called from plugin Load, Awake, or Update.
+- The user must press `START READ-ONLY DIAGNOSTIC` after entering the game.
+- The native initialization attempt is one-shot per process; there is no automatic retry.
+- `REFRESH GAME DATA` skips the full map scan. `SCAN MAP GRAPH` performs the expensive LandTile scan only after an explicit tap.
+- The candidate displays current Nation / War / TroopManager diagnostics and raw CE score sums. It still does not know actual per-country soldier headcount.
+- The candidate has no gameplay writes and does not modify saves or troop values.
+
+This is a source / CI candidate until the 0.3.21 package passes on the target phone. If the manual native step crashes, return to 0.3.19 and do not retry blindly.
+
+### Definition of completion remains unchanged
+
+0.3.21 does not complete Gates 4–6. Actual dynamic manpower requires a verified live headcount source; real encirclement requires a validated supply/capital root and stable pocket tracking; attrition/elimination requires a verified, reversible game-side API or hook. Those steps cannot be honestly marked complete from static metadata or synthetic tests.
