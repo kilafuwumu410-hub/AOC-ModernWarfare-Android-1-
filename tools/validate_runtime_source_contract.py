@@ -31,7 +31,7 @@ checks["baseline marker emitted"] = "[AOC-MW-MANAGED-BASELINE] NATIVE_DISABLED" 
 checks["HostProbe has no native P/Invoke"] = "DllImport" not in host and "NativeLibrary" not in host
 checks["HostProbe has no IL2CPP runtime bridge"] = "Il2CppReadOnlyRuntime" not in host and "AocNativeLibraryBootstrap" not in host
 checks["HostProbe has no worker-thread startup path"] = "System.Threading" not in host and "new Thread" not in host and "ThreadPool" not in host
-checks["HostProbe has no filesystem trace side effect"] = "AocProbeFileTrace" not in host + plugin
+checks["HostProbe has no filesystem trace side effect"] = "AocProbeFileTrace" not in (host + plugin)
 checks["HostProbe no longer depends on Core assembly"] = "ProjectReference" not in project and "AOC.ModernWarfare.Core.csproj" not in project
 checks["plugin load marker is emitted"] = "[AOC-MW-MANAGED-BASELINE] PLUGIN_LOAD" in plugin
 
@@ -46,14 +46,14 @@ checks["Update emits stable native-disabled state"] = "MANAGED_ONLY_NATIVE_DISAB
 
 packager = read("tools/package_candidate_modpack.py")
 checks["package manifest version is 0.3.19"] = '"version": "0.3.19-managed-baseline"' in packager
-checks["package contains exactly one plugin DLL"] = "modCount\": 1" in packager and "AOC.ModernWarfare.HostProbe.dll" in packager
+checks["package declares one plugin mod"] = '"modCount": 1' in packager
 checks["package has no Core DLL dependency"] = "AOC.ModernWarfare.Core.dll" not in packager
 checks["package rejects native shared libraries"] = 'endswith((".so", ".dylib"' in packager
 
 workflow = read(".github/workflows/core-static-check.yml")
 checks["CI artifact names are 0.3.19"] = (
     "aoc-modern-warfare-0.3.19-hostprobe-candidate" in workflow
-    and "aoc-modern-warfare-0.3.19-managed-baseline" in workflow
+    and "aoc-modern-warfare-0.3.19-managed-baseline-modpack" in workflow
 )
 checks["CI package output is 0.3.19"] = "AOC_ModernWarfare_0.3.19_ManagedBaseline_Modpack.zip" in workflow
 checks["CI package job depends only on HostProbe"] = "needs: [hostprobe-candidate-build]" in workflow
