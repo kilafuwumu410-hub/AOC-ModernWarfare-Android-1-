@@ -51,41 +51,27 @@ namespace AOC.ModernWarfare
         {
             if (nationHandles == null) throw new ArgumentNullException(nameof(nationHandles));
             var snapshot = new AocTerritoryGraphSnapshot { SourceNationCount = nationHandles.Count };
-            var retained = new Dictionary<string, Il2CppObjectHandle>(StringComparer.Ordinal);
-            try
+            var processed = new HashSet<string>(StringComparer.Ordinal);
+
+            for (int i = 0; i < nationHandles.Count; i++)
             {
-                for (int i = 0; i < nationHandles.Count; i++)
+                Il2CppObjectHandle nation = nationHandles[i];
+                if (nation == null)
                 {
-                    Il2CppObjectHandle nation = nationHandles[i];
-                    if (nation == null)
-                    {
-                        AddError(snapshot, "GameData.nations[" + i.ToString(CultureInfo.InvariantCulture) + "] is null");
-                        continue;
-                    }
-
-                    string nationId;
-                    try { nationId = _runtime.ReadInt32(nation, "id").ToString(CultureInfo.InvariantCulture); }
-                    catch (Exception ex)
-                    {
-                        AddError(snapshot, "Nation[" + i.ToString(CultureInfo.InvariantCulture) + "] id read failed: " + Describe(ex));
-                        continue;
-                    }
-
-                    CaptureNationTileList(nation, nationId, "tiles", snapshot.OwnedTileListCounts, snapshot, retained, false);
-                    CaptureNationTileList(nation, nationId, "occupiedTiles", snapshot.OccupiedTileListCounts, snapshot, retained, true);
+                    AddError(snapshot, "GameData.nations[" + i.ToString(CultureInfo.InvariantCulture) + "] is null");
+                    continue;
                 }
 
-                ValidateLandTileFieldTypes(retained, snapshot);
-                if (snapshot.Errors.Count == 0)
+                string nationId;
+                try { nationId = _runtime.ReadInt32(nation, "id").ToString(CultureInfo.InvariantCulture); }
+                catch (Exception ex)
                 {
-                    foreach (KeyValuePair<string, Il2CppObjectHandle> pair in retained)
-                        CaptureNeighbors(pair.Value, snapshot.Nodes[pair.Key], snapshot);
+                    AddError(snapshot, "Nation[" + i.ToString(CultureInfo.InvariantCulture) + "] id read failed: " + Describe(ex));
+                    continue;
                 }
-            }
-            finally
-            {
-                foreach (Il2CppObjectHandle handle in retained.Values)
-                    if (handle != null) handle.Dispose();
+
+                CaptureNationTileList(nation, nationId, "tiles", snapshot.OwnedTileListCounts, snapshot, processed, false);
+                CaptureNationTileList(nation, nationId, "occupiedTiles", snapshot.OccupiedTileListCounts, snapshot, processed, true);
             }
 
             snapshot.CapturedTileCount = CountCaptured(snapshot);
@@ -99,7 +85,7 @@ namespace AOC.ModernWarfare
             string fieldName,
             IDictionary<string, int> perNationCounts,
             AocTerritoryGraphSnapshot snapshot,
-            IDictionary<string, Il2CppObjectHandle> retained,
+            ISet<string> processed,
             bool occupied)
         {
             string actualType;
@@ -131,7 +117,7 @@ namespace AOC.ModernWarfare
                 if (occupied) snapshot.OccupiedTileListCount++;
                 else snapshot.TileListCount++;
 
-                if (tiles.Length > MaxTiles || retained.Count + tiles.Length > MaxTiles)
+                if (tiles.Length > MaxTiles || snapshot.Nodes.Count + tiles.Length > MaxTiles)
                 {
                     AddError(snapshot, "LandTile safety limit exceeded while reading Nation." + fieldName);
                     return;
@@ -148,24 +134,48 @@ namespace AOC.ModernWarfare
 
                     try
                     {
-                        TileIdentity identity = ReadTileIdentity(tile);
-                        string id = MakeTileId(identity.X, identity.Y);
-                        GetOrCreateNode(snapshot, identity, true);
-                        if (!retained.ContainsKey(id))
+                        if (_runtime.GetClassName(tile) != AocTerritoryGraphSnapshot.RuntimeTypeName)
                         {
-                            retained.Add(id, tile);
-                            tiles[i] = null; // ownership transferred to retained
+                            AddError(snapshot, "Unexpected runtime object in Nation." + fieldName);
+                            continue;
                         }
+
+                        TileIdentity identity = ReadTileIdentity(tile);
+                        string tileId = MakeTileId(identity.X, identity.Y);
+                        TerritoryNode node = GetOrCreateNode(snapshot, identity, true);
                         capturedInList++;
+
+                        if (!processed.Add(tileId))
+                        {
+                            snapshot.DuplicateTileReferenceCount++;
+                            continue;
+                        }
+
+                        if (!_tileSchemaValidated)
+                        {
+                            ValidateLandTileFieldTypes(tile, snapshot);
+                            _tileSchemaValidated = true;
+                        }
+
+                        if (snapshot.Errors.Count == 0)
+                            CaptureNeighbors(tile, node, snapshot);
                     }
                     catch (Exception ex)
                     {
                         AddError(snapshot, "LandTile from Nation." + fieldName + "[" +
                             i.ToString(CultureInfo.InvariantCulture) + "] failed: " + Describe(ex));
                     }
+                    finally
+                    {
+                        tile.Dispose();
+                        tiles[i] = null;
+                    }
                 }
             }
-            finally { DisposeHandles(tiles); }
+            finally
+            {
+                DisposeHandles(tiles);
+            }
 
             perNationCounts[nationId] = perNationCounts.TryGetValue(nationId, out int old)
                 ? old + capturedInList
