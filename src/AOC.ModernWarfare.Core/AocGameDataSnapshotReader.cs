@@ -40,14 +40,25 @@ namespace AOC.ModernWarfare
         public List<FrontlineSector> CreateWarParticipantSectors()
         {
             var known = new HashSet<string>(StringComparer.Ordinal);
+            var byId = new Dictionary<string, AocRuntimeNation>(StringComparer.Ordinal);
             foreach (AocRuntimeNation nation in Nations)
-                if (!nation.Destroyed) known.Add(nation.NumericId.ToString(CultureInfo.InvariantCulture));
+            {
+                if (nation.Destroyed) continue;
+                known.Add(nation.Id);
+                byId[nation.Id] = nation;
+            }
             var sectors = new List<FrontlineSector>();
             foreach (AocRuntimeWar war in Wars)
             {
                 var sector = new FrontlineSector { Id = "war-" + war.SnapshotIndex.ToString(CultureInfo.InvariantCulture) };
                 AddKnownIds(sector.FriendlyNationIds, war.CurrentAttackers, known);
                 AddKnownIds(sector.EnemyNationIds, war.CurrentDefenders, known);
+                foreach (string id in sector.FriendlyNationIds)
+                    if (byId.TryGetValue(id, out AocRuntimeNation friendly))
+                        sector.FriendlyCombatEfficiencyScore += Math.Max(0, friendly.CombatEfficiency);
+                foreach (string id in sector.EnemyNationIds)
+                    if (byId.TryGetValue(id, out AocRuntimeNation enemy))
+                        sector.EnemyCombatEfficiencyScore += Math.Max(0, enemy.CombatEfficiency);
                 if (sector.FriendlyNationIds.Count > 0 && sector.EnemyNationIds.Count > 0) sectors.Add(sector);
             }
             return sectors;
