@@ -165,3 +165,38 @@ jobs:
             src/AOC.ModernWarfare.Core/bin/Release/netstandard2.1/AOC.ModernWarfare.Core.dll
           if-no-files-found: error
           retention-days: 7
+
+  candidate-modpack:
+    runs-on: ubuntu-latest
+    needs: [hostprobe-candidate-build, android-arm64-native]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v4
+        with:
+          name: aoc-modern-warfare-0.3.13-hostprobe-candidate
+          path: artifacts/hostprobe
+      - uses: actions/download-artifact@v4
+        with:
+          name: aoc-modern-warfare-0.3.13-arm64-native-ci
+          path: artifacts/native
+      - name: Package candidate modpack
+        shell: bash
+        run: |
+          set -euo pipefail
+          (cd artifacts/hostprobe && zip -qr ../hostprobe.zip .)
+          (cd artifacts/native && zip -qr ../native.zip .)
+          python tools/package_candidate_modpack.py \
+            --hostprobe artifacts/hostprobe.zip \
+            --native artifacts/native.zip \
+            --output build/AOC_ModernWarfare_0.3.13_Candidate_Modpack.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: aoc-modern-warfare-0.3.13-candidate-modpack
+          path: |
+            build/AOC_ModernWarfare_0.3.13_Candidate_Modpack.zip
+            build/AOC_ModernWarfare_0.3.13_Candidate_Modpack.zip.sha256
+          if-no-files-found: error
+          retention-days: 7
