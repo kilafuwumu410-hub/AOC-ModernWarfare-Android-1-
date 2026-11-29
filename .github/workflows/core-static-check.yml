@@ -149,6 +149,10 @@ jobs:
           UNITY_DLL="external/BepInEx.Android/Runtimes/Unity/BepInEx.Unity.IL2CPP/lib/UnityEngine.CoreModule.dll"
           test -f "$UNITY_DLL"
           cp "$UNITY_DLL" "$ROOT/interop/UnityEngine.CoreModule.dll"
+          IL2CPP_MSCORLIB="$(find "$HOME/.nuget/packages/il2cppinterop.referencelibs" external/BepInEx.Android -type f -iname 'Il2Cppmscorlib.dll' -print -quit)"
+          test -n "$IL2CPP_MSCORLIB"
+          cp "$IL2CPP_MSCORLIB" "$ROOT/interop/Il2Cppmscorlib.dll"
+          echo "Staged IL2CPP core reference from $IL2CPP_MSCORLIB"
       - name: Compile AOC HostProbe against candidate framework references
         env:
           AOC_BEPINEX_DIR: ${{ github.workspace }}/build/bepinex-candidate
