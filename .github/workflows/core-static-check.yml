@@ -18,7 +18,12 @@ jobs:
         with:
           dotnet-version: "10.0.x"
       - name: Build game-independent Core assembly
-        run: dotnet build src/AOC.ModernWarfare.Core/AOC.ModernWarfare.Core.csproj --configuration Release --no-restore
+        run: dotnet build src/AOC.ModernWarfare.Core/AOC.ModernWarfare.Core.csproj --configuration Release
+      - name: Validate native source syntax
+        run: |
+          c++ -std=c++17 -Wall -Wextra -Wpedantic -pthread -fsyntax-only native/aoc_readonly_runtime.cpp
+          c++ -std=c++17 -Wall -Wextra -Wpedantic -fsyntax-only native/aoc_il2cpp_probe.cpp
+          c++ -std=c++17 -Wall -Wextra -Wpedantic -pthread -fsyntax-only native/unity/aoc_unity_main_thread.cpp
       - name: Validate frontline source contract
         run: python tools/validate_frontline_operations_039.py
       - name: Validate runtime source contract
