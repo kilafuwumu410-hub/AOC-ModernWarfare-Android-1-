@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Reflection;
 using System.Threading;
 using AOC.ModernWarfare;
 using AOC.ModernWarfare.Core;
@@ -22,6 +23,11 @@ namespace AOC.ModernWarfare.HostProbe
         private long _updateCount;
         private static string _overlayRuntimeStatus = "WAITING_FOR_UNITY_UPDATE";
         private static string _overlayLastError = "none";
+        private static Type? _guiType;
+        private static MethodInfo? _guiBoxMethod;
+        private static MethodInfo? _guiLabelMethod;
+        private static bool _guiLookupAttempted;
+        private static bool _guiUnavailableLogged;
         private int _threadSwitchCount;
         public HostProbeBehaviour(IntPtr pointer) : base(pointer) { }
         internal static void Initialize(ManualLogSource log, int pluginLoadThreadId)
@@ -170,19 +176,72 @@ namespace AOC.ModernWarfare.HostProbe
 
         private void OnGUI()
         {
-            // Read-only diagnostic overlay: deliberately avoids touching game state.
-            float width = Math.Max(260f, Math.Min(Screen.width - 24f, 560f));
-            float left = 12f;
-            float top = 42f;
-            GUI.Box(new Rect(left, top, width, 148f), "AOC Modern Warfare 0.3.14 — DIAGNOSTICS");
-            GUI.Label(new Rect(left + 12f, top + 28f, width - 24f, 22f),
-                "Plugin component: ACTIVE | Unity Update: " + (_firstUpdateLogged ? "OK" : "WAITING"));
-            GUI.Label(new Rect(left + 12f, top + 51f, width - 24f, 22f),
-                "Runtime: " + _overlayRuntimeStatus);
-            GUI.Label(new Rect(left + 12f, top + 74f, width - 24f, 22f),
-                "Frames: " + Time.frameCount + " | Updates: " + _updateCount);
-            GUI.Label(new Rect(left + 12f, top + 97f, width - 24f, 42f),
-                "Last init error: " + _overlayLastError);
+            // Resolve UnityEngine.GUI at runtime so IMGUI is optional at compile time.
+            try
+            {
+                if (!ResolveGuiMethods())
+                {
+                    if (!_guiUnavailableLogged)
+                    {
+                        _guiUnavailableLogged = true;
+                        const string warning = "[AOC-MW-HOST-PROBE] IMGUI_API_UNAVAILABLE overlay_not_drawn";
+                        _log?.LogWarning(warning);
+                        AocProbeFileTrace.Write(warning);
+                    }
+                    return;
+                }
+                float width = Math.Max(260f, Math.Min(Screen.width - 24f, 560f));
+                float left = 12f, top = 42f;
+                InvokeGui(_guiBoxMethod!, new Rect(left, top, width, 148f), "AOC Modern Warfare 0.3.14 — DIAGNOSTICS");
+                InvokeGui(_guiLabelMethod!, new Rect(left + 12f, top + 28f, width - 24f, 22f),
+                    "Plugin component: ACTIVE | Unity Update: " + (_firstUpdateLogged ? "OK" : "WAITING"));
+                InvokeGui(_guiLabelMethod!, new Rect(left + 12f, top + 51f, width - 24f, 22f),
+                    "Runtime: " + _overlayRuntimeStatus);
+                InvokeGui(_guiLabelMethod!, new Rect(left + 12f, top + 74f, width - 24f, 22f),
+                    "Frames: " + Time.frameCount + " | Updates: " + _updateCount);
+                InvokeGui(_guiLabelMethod!, new Rect(left + 12f, top + 97f, width - 24f, 42f),
+                    "Last init error: " + _overlayLastError);
+            }
+            catch (Exception ex)
+            {
+                _overlayLastError = "Overlay: " + ex.GetType().Name + ": " + ex.Message;
+                if (!_guiUnavailableLogged)
+                {
+                    _guiUnavailableLogged = true;
+                    _log?.LogWarning("[AOC-MW-HOST-PROBE] IMGUI_DRAW_FAILED " + _overlayLastError);
+                    AocProbeFileTrace.Write("[AOC-MW-HOST-PROBE] IMGUI_DRAW_FAILED " + _overlayLastError);
+                }
+            }
+        }
+
+        private static bool ResolveGuiMethods()
+        {
+            if (_guiLookupAttempted) return _guiType != null && _guiBoxMethod != null && _guiLabelMethod != null;
+            _guiLookupAttempted = true;
+            foreach (Assembly assembly in AppDomain.CurrentDomain.GetAssemblies())
+            {
+                Type? candidate = assembly.GetType("UnityEngine.GUI", false);
+                if (candidate != null) { _guiType = candidate; break; }
+            }
+            if (_guiType == null)
+            {
+                try
+                {
+                    Assembly assembly = Assembly.Load(new AssemblyName("UnityEngine.IMGUIModule"));
+                    _guiType = assembly.GetType("UnityEngine.GUI", false);
+                }
+                catch { _guiType = null; }
+            }
+            if (_guiType == null) return false;
+            Type[] signature = { typeof(Rect), typeof(string) };
+            _guiBoxMethod = _guiType.GetMethod("Box", BindingFlags.Public | BindingFlags.Static, null, signature, null);
+            _guiLabelMethod = _guiType.GetMethod("Label", BindingFlags.Public | BindingFlags.Static, null, signature, null);
+            return _guiBoxMethod != null && _guiLabelMethod != null;
+        }
+
+        private static void InvokeGui(MethodInfo method, Rect rect, string value)
+        {
+            method.Invoke(null, new object[] { rect, value });
         }
         private void OnDestroy()
         {
