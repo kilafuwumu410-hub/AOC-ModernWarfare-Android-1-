@@ -20,6 +20,14 @@ namespace AOC.ModernWarfare
         public string Id { get; set; } = "";
         public string OwnerNationId { get; set; } = "";
         public bool IsSupplyCore { get; set; }
+        public bool IsLand { get; set; } = true;
+        public bool IsOwnable { get; set; } = true;
+        // True only when the live tile object itself and its owner/coordinate fields were captured.
+        // Synthetic Core tests default to true; live-map placeholders explicitly set this false.
+        public bool IsCaptured { get; set; } = true;
+        // A null or unreadable neighbor, conflicting owner, or missing tile reference blocks
+        // full-encirclement classification for the component containing this tile.
+        public bool HasUnknownBoundaryEdges { get; set; }
         public List<string> Neighbors { get; } = new List<string>();
     }
     public sealed class PocketResult
@@ -28,6 +36,9 @@ namespace AOC.ModernWarfare
         public List<string> TerritoryIds { get; } = new List<string>();
         public List<string> AdjacentEnemyNationIds { get; } = new List<string>();
         public bool IsFullySealed { get; set; }
+        public bool IsHeuristic { get; set; }
+        public int UnknownBoundaryEdgeCount { get; set; }
+        public string DetectionBasis { get; set; } = "";
     }
     public enum AiOrderType { None, Attack, Defend, Reinforce, Regroup }
     public sealed class AiAssessment
