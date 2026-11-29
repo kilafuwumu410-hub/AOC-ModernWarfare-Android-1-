@@ -5,25 +5,22 @@ using System.Globalization;
 namespace AOC.ModernWarfare
 {
     /// <summary>
-    /// Read-only graph capture for the target game's LandTile objects.
-    /// Runtime List&lt;LandTile&gt; element types are checked before any elements are read.
-    /// The reader never invokes game methods and never writes game state.
+    /// Read-only LandTile graph capture. Nation tile collections must be runtime-verified
+    /// as List<LandTile>; the reader never invokes game methods or writes game state.
     /// </summary>
     public sealed class AocTerritoryGraphSnapshot
     {
         public const string RuntimeTypeName = "LandTile";
-        public Dictionary<string, TerritoryNode> Nodes { get; } =
-            new Dictionary<string, TerritoryNode>(StringComparer.Ordinal);
-        public Dictionary<string, int> OwnedTileListCounts { get; } =
-            new Dictionary<string, int>(StringComparer.Ordinal);
-        public Dictionary<string, int> OccupiedTileListCounts { get; } =
-            new Dictionary<string, int>(StringComparer.Ordinal);
+        public Dictionary<string, TerritoryNode> Nodes { get; } = new Dictionary<string, TerritoryNode>(StringComparer.Ordinal);
+        public Dictionary<string, int> OwnedTileListCounts { get; } = new Dictionary<string, int>(StringComparer.Ordinal);
+        public Dictionary<string, int> OccupiedTileListCounts { get; } = new Dictionary<string, int>(StringComparer.Ordinal);
         public List<string> Errors { get; } = new List<string>();
         public int SourceNationCount { get; internal set; }
         public int TileListCount { get; internal set; }
         public int OccupiedTileListCount { get; internal set; }
         public int CapturedTileCount { get; internal set; }
         public int PlaceholderTileCount { get; internal set; }
+        public int NullNeighborEdgeCount { get; internal set; }
         public int UnknownBoundaryNodeCount
         {
             get
@@ -54,29 +51,41 @@ namespace AOC.ModernWarfare
         {
             if (nationHandles == null) throw new ArgumentNullException(nameof(nationHandles));
             var snapshot = new AocTerritoryGraphSnapshot { SourceNationCount = nationHandles.Count };
-
-            for (int i = 0; i < nationHandles.Count; i++)
+            var retained = new Dictionary<string, Il2CppObjectHandle>(StringComparer.Ordinal);
+            try
             {
-                Il2CppObjectHandle nation = nationHandles[i];
-                if (nation == null)
+                for (int i = 0; i < nationHandles.Count; i++)
                 {
-                    AddError(snapshot, "GameData.nations[" + i.ToString(CultureInfo.InvariantCulture) + "] is null");
-                    continue;
+                    Il2CppObjectHandle nation = nationHandles[i];
+                    if (nation == null)
+                    {
+                        AddError(snapshot, "GameData.nations[" + i.ToString(CultureInfo.InvariantCulture) + "] is null");
+                        continue;
+                    }
+
+                    string nationId;
+                    try { nationId = _runtime.ReadInt32(nation, "id").ToString(CultureInfo.InvariantCulture); }
+                    catch (Exception ex)
+                    {
+                        AddError(snapshot, "Nation[" + i.ToString(CultureInfo.InvariantCulture) + "] id read failed: " + Describe(ex));
+                        continue;
+                    }
+
+                    CaptureNationTileList(nation, nationId, "tiles", snapshot.OwnedTileListCounts, snapshot, retained, false);
+                    CaptureNationTileList(nation, nationId, "occupiedTiles", snapshot.OccupiedTileListCounts, snapshot, retained, true);
                 }
 
-                string nationId;
-                try
+                ValidateLandTileFieldTypes(retained, snapshot);
+                if (snapshot.Errors.Count == 0)
                 {
-                    nationId = _runtime.ReadInt32(nation, "id").ToString(CultureInfo.InvariantCulture);
+                    foreach (KeyValuePair<string, Il2CppObjectHandle> pair in retained)
+                        CaptureNeighbors(pair.Value, snapshot.Nodes[pair.Key], snapshot);
                 }
-                catch (Exception ex)
-                {
-                    AddError(snapshot, "Nation[" + i.ToString(CultureInfo.InvariantCulture) + "] id read failed: " + Describe(ex));
-                    continue;
-                }
-
-                CaptureNationTileList(nation, nationId, "tiles", snapshot.OwnedTileListCounts, snapshot, false);
-                CaptureNationTileList(nation, nationId, "occupiedTiles", snapshot.OccupiedTileListCounts, snapshot, true);
+            }
+            finally
+            {
+                foreach (Il2CppObjectHandle handle in retained.Values)
+                    if (handle != null) handle.Dispose();
             }
 
             snapshot.CapturedTileCount = CountCaptured(snapshot);
@@ -90,6 +99,7 @@ namespace AOC.ModernWarfare
             string fieldName,
             IDictionary<string, int> perNationCounts,
             AocTerritoryGraphSnapshot snapshot,
+            IDictionary<string, Il2CppObjectHandle> retained,
             bool occupied)
         {
             string actualType;
@@ -101,7 +111,7 @@ namespace AOC.ModernWarfare
             }
 
             string elementType = GetListElementType(actualType);
-            if (!string.Equals(elementType, AocTerritoryGraphSnapshot.RuntimeTypeName, StringComparison.Ordinal))
+            if (elementType != AocTerritoryGraphSnapshot.RuntimeTypeName)
             {
                 AddError(snapshot, "Nation." + fieldName + " expected List<LandTile>, actual=" + actualType);
                 return;
@@ -121,7 +131,7 @@ namespace AOC.ModernWarfare
                 if (occupied) snapshot.OccupiedTileListCount++;
                 else snapshot.TileListCount++;
 
-                if (tiles.Length > MaxTiles || snapshot.CapturedTileCount + tiles.Length > MaxTiles)
+                if (tiles.Length > MaxTiles || retained.Count + tiles.Length > MaxTiles)
                 {
                     AddError(snapshot, "LandTile safety limit exceeded while reading Nation." + fieldName);
                     return;
@@ -129,9 +139,23 @@ namespace AOC.ModernWarfare
 
                 for (int i = 0; i < tiles.Length; i++)
                 {
+                    Il2CppObjectHandle tile = tiles[i];
+                    if (tile == null)
+                    {
+                        AddError(snapshot, "Null LandTile handle in Nation." + fieldName);
+                        continue;
+                    }
+
                     try
                     {
-                        CaptureTileAndNeighbors(tiles[i], snapshot);
+                        TileIdentity identity = ReadTileIdentity(tile);
+                        string id = MakeTileId(identity.X, identity.Y);
+                        GetOrCreateNode(snapshot, identity, true);
+                        if (!retained.ContainsKey(id))
+                        {
+                            retained.Add(id, tile);
+                            tiles[i] = null; // ownership transferred to retained
+                        }
                         capturedInList++;
                     }
                     catch (Exception ex)
@@ -141,45 +165,61 @@ namespace AOC.ModernWarfare
                     }
                 }
             }
-            finally
-            {
-                DisposeHandles(tiles);
-            }
+            finally { DisposeHandles(tiles); }
 
             perNationCounts[nationId] = perNationCounts.TryGetValue(nationId, out int old)
                 ? old + capturedInList
                 : capturedInList;
         }
 
-        private void CaptureTileAndNeighbors(Il2CppObjectHandle tile, AocTerritoryGraphSnapshot snapshot)
+        private void ValidateLandTileFieldTypes(
+            IDictionary<string, Il2CppObjectHandle> retained,
+            AocTerritoryGraphSnapshot snapshot)
         {
-            if (tile == null) throw new InvalidOperationException("tile handle is null");
-            TileIdentity identity = ReadTileIdentity(tile);
-            string id = MakeTileId(identity.X, identity.Y);
-            TerritoryNode node = GetOrCreateNode(snapshot, identity, true);
-            node.IsCaptured = true;
-            node.HasUnknownBoundaryEdges = false;
-
-            for (int i = 0; i < NeighborFields.Length; i++)
+            foreach (KeyValuePair<string, Il2CppObjectHandle> pair in retained)
             {
-                string fieldName = NeighborFields[i];
-                string fieldType = _runtime.GetFieldType(tile, fieldName);
-                if (!IsLandTileReference(fieldType))
+                Il2CppObjectHandle tile = pair.Value;
+                ValidateType(tile, "x", IsInt32Type, "Int32", snapshot);
+                ValidateType(tile, "y", IsInt32Type, "Int32", snapshot);
+                ValidateType(tile, "<isLand>k__BackingField", IsBooleanType, "Boolean", snapshot);
+                ValidateType(tile, "<isOwnable>k__BackingField", IsBooleanType, "Boolean", snapshot);
+                string ownerType = SimpleTypeName(_runtime.GetFieldType(tile, "_owner"));
+                if (ownerType != "NationBase" && ownerType != "Nation")
+                    AddError(snapshot, "LandTile._owner expected NationBase/Nation, actual=" + ownerType);
+                foreach (string field in NeighborFields)
                 {
-                    node.HasUnknownBoundaryEdges = true;
-                    AddError(snapshot, "LandTile." + fieldName + " expected LandTile reference, actual=" + fieldType);
-                    continue;
+                    string type = SimpleTypeName(_runtime.GetFieldType(tile, field));
+                    if (type != "LandTile")
+                        AddError(snapshot, "LandTile." + field + " expected LandTile reference, actual=" + type);
                 }
+                return; // All LandTile instances share the same runtime class.
+            }
+            AddError(snapshot, "No runtime LandTile objects were available for schema validation");
+        }
 
-                Il2CppObjectHandle neighbor = null;
-                try
-                {
-                    neighbor = _runtime.ReadObject(tile, fieldName, AocTerritoryGraphSnapshot.RuntimeTypeName);
-                }
+        private void ValidateType(
+            Il2CppObjectHandle tile,
+            string field,
+            Func<string, bool> predicate,
+            string expected,
+            AocTerritoryGraphSnapshot snapshot)
+        {
+            string type = _runtime.GetFieldType(tile, field);
+            if (!predicate(type))
+                AddError(snapshot, "LandTile." + field + " expected " + expected + ", actual=" + type);
+        }
+
+        private void CaptureNeighbors(Il2CppObjectHandle tile, TerritoryNode node, AocTerritoryGraphSnapshot snapshot)
+        {
+            foreach (string fieldName in NeighborFields)
+            {
+                Il2CppObjectHandle neighbor;
+                try { neighbor = _runtime.ReadObject(tile, fieldName, AocTerritoryGraphSnapshot.RuntimeTypeName); }
                 catch (Il2CppRuntimeException ex) when (ex.NativeStatus == 21)
                 {
-                    // A null map edge is intentionally unknown, not a confirmed hostile edge.
+                    // A null edge may be ocean or map boundary; it is never assumed hostile.
                     node.HasUnknownBoundaryEdges = true;
+                    snapshot.NullNeighborEdgeCount++;
                     continue;
                 }
                 catch (Exception ex)
@@ -193,10 +233,18 @@ namespace AOC.ModernWarfare
                 {
                     try
                     {
-                        TileIdentity adjacent = ReadTileIdentity(neighbor);
-                        string adjacentId = MakeTileId(adjacent.X, adjacent.Y);
-                        if (!node.Neighbors.Contains(adjacentId)) node.Neighbors.Add(adjacentId);
-                        GetOrCreateNode(snapshot, adjacent, false);
+                        int x = _runtime.ReadInt32(neighbor, "x");
+                        int y = _runtime.ReadInt32(neighbor, "y");
+                        string neighborId = MakeTileId(x, y);
+                        if (!node.Neighbors.Contains(neighborId)) node.Neighbors.Add(neighborId);
+
+                        // Most neighbors are already in the full Nation tile inventory.
+                        // Only inspect owner/land flags for boundary placeholders.
+                        if (!snapshot.Nodes.ContainsKey(neighborId))
+                        {
+                            TileIdentity identity = ReadTileIdentity(neighbor);
+                            GetOrCreateNode(snapshot, identity, false);
+                        }
                     }
                     catch (Exception ex)
                     {
@@ -219,11 +267,6 @@ namespace AOC.ModernWarfare
 
         private string ReadOwnerId(Il2CppObjectHandle tile)
         {
-            string ownerType = _runtime.GetFieldType(tile, "_owner");
-            string simple = SimpleTypeName(ownerType);
-            if (simple != "NationBase" && simple != "Nation")
-                throw new InvalidOperationException("LandTile._owner expected NationBase/Nation, actual=" + ownerType);
-
             try
             {
                 using (Il2CppObjectHandle owner = _runtime.ReadObject(tile, "_owner", "NationBase"))
@@ -278,14 +321,10 @@ namespace AOC.ModernWarfare
                     node.HasUnknownBoundaryEdges = true;
                     AddError(snapshot, "Conflicting placeholder/captured owners observed for LandTile " + id);
                 }
-                else
-                {
-                    node.OwnerNationId = identity.OwnerNationId;
-                }
+                else node.OwnerNationId = identity.OwnerNationId;
                 node.IsLand = identity.IsLand;
                 node.IsOwnable = identity.IsOwnable;
                 node.IsCaptured = true;
-                node.HasUnknownBoundaryEdges = false;
                 return node;
             }
 
@@ -317,14 +356,13 @@ namespace AOC.ModernWarfare
         {
             if (string.IsNullOrWhiteSpace(type)) return string.Empty;
             int open = type.IndexOf('<'), close = type.LastIndexOf('>');
-            if (open < 0 || close <= open ||
-                (type.IndexOf("List`1", StringComparison.Ordinal) < 0 &&
-                 type.IndexOf("List<", StringComparison.Ordinal) < 0))
+            if (open < 0 || close <= open || type.IndexOf("List", StringComparison.Ordinal) < 0)
                 return string.Empty;
             return SimpleTypeName(type.Substring(open + 1, close - open - 1));
         }
 
-        private static bool IsLandTileReference(string type) => SimpleTypeName(type) == "LandTile";
+        private static bool IsInt32Type(string type) => type == "System.Int32" || type == "Int32" || type == "int";
+        private static bool IsBooleanType(string type) => type == "System.Boolean" || type == "Boolean" || type == "bool";
 
         private static string SimpleTypeName(string name)
         {
