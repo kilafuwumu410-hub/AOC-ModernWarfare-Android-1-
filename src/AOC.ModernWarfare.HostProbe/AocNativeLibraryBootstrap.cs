@@ -14,8 +14,7 @@ namespace AOC.ModernWarfare.HostProbe
         private const string Il2CppLibraryName = "libil2cpp.so";
         private static readonly object Gate = new object();
         private static readonly Dictionary<string, IntPtr> Handles = new Dictionary<string, IntPtr>(StringComparer.Ordinal);
-        private static string _pluginDirectory = string.Empty;
-        private static string _stagedRuntimePath = string.Empty;
+        private static string _pluginDirectory = string.Empty, _stagedRuntimePath = string.Empty;
         private static bool _configured;
 
         public static void Configure(string pluginDirectory)
@@ -51,10 +50,7 @@ namespace AOC.ModernWarfare.HostProbe
             Type? javaObjectType = FindUnityType("UnityEngine.AndroidJavaObject");
             if (javaClassType == null || javaObjectType == null)
                 throw new PlatformNotSupportedException("Unity AndroidJava JNI bridge types are unavailable; refusing to dlopen a sidecar from shared storage.");
-
-            object? unityPlayer = null;
-            object? activity = null;
-            object? codeCache = null;
+            object? unityPlayer = null, activity = null, codeCache = null;
             try
             {
                 unityPlayer = Activator.CreateInstance(javaClassType, new object[] { "com.unity3d.player.UnityPlayer" });
@@ -64,19 +60,13 @@ namespace AOC.ModernWarfare.HostProbe
                 try { codeCache = InvokeGeneric(javaObjectType, activity, "Call", javaObjectType, "getCodeCacheDir"); }
                 catch { codeCache = InvokeGeneric(javaObjectType, activity, "Call", javaObjectType, "getCacheDir"); }
                 if (codeCache == null) throw new InvalidOperationException("Android Context returned no private cache directory.");
-                object? value = InvokeGeneric(javaObjectType, codeCache, "Call", typeof(string), "getAbsolutePath");
-                string path = value as string ?? string.Empty;
+                string path = InvokeGeneric(javaObjectType, codeCache, "Call", typeof(string), "getAbsolutePath") as string ?? string.Empty;
                 if (string.IsNullOrWhiteSpace(path) || IsSharedStoragePath(path))
                     throw new IOException("Android returned a non-private native-code staging path: " + path);
                 Directory.CreateDirectory(path);
                 return path;
             }
-            finally
-            {
-                DisposeJavaObject(codeCache);
-                DisposeJavaObject(activity);
-                DisposeJavaObject(unityPlayer);
-            }
+            finally { DisposeJavaObject(codeCache); DisposeJavaObject(activity); DisposeJavaObject(unityPlayer); }
         }
 
         private static Type? FindUnityType(string fullName)
@@ -103,11 +93,7 @@ namespace AOC.ModernWarfare.HostProbe
             throw new MissingMethodException(type.FullName, methodName + "<" + resultType.FullName + ">");
         }
 
-        private static void DisposeJavaObject(object? value)
-        {
-            if (value is IDisposable disposable) disposable.Dispose();
-        }
-
+        private static void DisposeJavaObject(object? value) { if (value is IDisposable disposable) disposable.Dispose(); }
         private static bool IsSharedStoragePath(string path)
         {
             string full = Path.GetFullPath(path).Replace('\\', '/');
@@ -120,8 +106,7 @@ namespace AOC.ModernWarfare.HostProbe
         {
             string directory = Path.Combine(privateCache, "AOCModernWarfare", "native");
             Directory.CreateDirectory(directory);
-            string destination = Path.Combine(directory, RuntimeFileName);
-            string temporary = destination + ".new";
+            string destination = Path.Combine(directory, RuntimeFileName), temporary = destination + ".new";
             string sourceHash;
             using (SHA256 sha = SHA256.Create())
             using (FileStream stream = File.OpenRead(source))
@@ -171,9 +156,7 @@ namespace AOC.ModernWarfare.HostProbe
             }
             catch (Exception ex)
             {
-                throw new DllNotFoundException("Unable to load native library '" + pathOrName + "'. " +
-                    "The file may be missing, inaccessible, wrong-ABI, or have an unresolved DT_NEEDED dependency. " +
-                    "Original error: " + ex.GetType().FullName + ": " + ex.Message, ex);
+                throw new DllNotFoundException("Unable to load native library '" + pathOrName + "'. The file may be missing, inaccessible, wrong-ABI, or have an unresolved DT_NEEDED dependency. Original error: " + ex.GetType().FullName + ": " + ex.Message, ex);
             }
         }
 
