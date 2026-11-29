@@ -24,6 +24,7 @@ namespace AOC.ModernWarfare
         public int DestroyedNationCount => GameData?.DestroyedNationCount ?? 0;
         public int WarCount => GameData?.Wars.Count ?? 0;
         public int FrontSectorCount => WarSectors.Count;
+        public AocTerritoryGraphSnapshot? TerritoryGraph => GameData?.Territories;
         public string ToDiagnosticLine()
         {
             string visualUnits = Troops?.UnitsCount?.ToString(CultureInfo.InvariantCulture) ?? "unknown";
@@ -36,6 +37,11 @@ namespace AOC.ModernWarfare
                 " destroyed_nations=" + DestroyedNationCount.ToString(CultureInfo.InvariantCulture) +
                 " wars=" + WarCount.ToString(CultureInfo.InvariantCulture) +
                 " war_sectors=" + FrontSectorCount.ToString(CultureInfo.InvariantCulture) +
+                " territory_nodes=" + (TerritoryGraph?.Nodes.Count ?? 0).ToString(CultureInfo.InvariantCulture) +
+                " territory_captured=" + (TerritoryGraph?.CapturedTileCount ?? 0).ToString(CultureInfo.InvariantCulture) +
+                " territory_placeholders=" + (TerritoryGraph?.PlaceholderTileCount ?? 0).ToString(CultureInfo.InvariantCulture) +
+                " territory_unknown_edges=" + (TerritoryGraph?.NullNeighborEdgeCount ?? 0).ToString(CultureInfo.InvariantCulture) +
+                " territory_ready=" + (TerritoryGraph?.CanClassifyPockets ?? false).ToString().ToLowerInvariant() +
                 " troop_visual_units=" + visualUnits +
                 " troop_visual_marchers=" + visualMarchers +
                 " march_objects=" + marches +
