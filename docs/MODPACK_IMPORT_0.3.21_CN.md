@@ -13,7 +13,7 @@
 3. 在面板上手动点击 `START READ-ONLY DIAGNOSTIC`。这是唯一会触发原生 sidecar 加载的操作；插件不会自动重试。
 4. 如果未崩溃，观察状态文字和 `Nations / Wars / Fronts` 摘要。
 5. 点击 `REFRESH GAME DATA` 更新 Nation、War、TroopManager 摘要。此操作不扫描整张地图。
-6. 先保存测试存档，再点击 `SCAN MAP GRAPH`。该按钮会扫描 Nation.tiles / occupiedTiles 与 LandTile 四向邻接，地图较大时可能短暂卡顿。
+6. 先保存测试存档，再点击 `SCAN MAP GRAPH`。该按钮会扫描 Nation.tiles / occupiedTiles 与 LandTile 四向邻接，地图较大时可能短暂卡顿。地图扫描后的包围候选计算每次最多评估 8 组“战争—参战国家”组合，面板会标出跳过数量；这仍不是最终包围判定。
 
 ## 面板数据如何理解
 
