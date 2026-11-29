@@ -144,12 +144,23 @@ namespace AOC.ModernWarfare.HostProbe
             int components = 0;
             int sealedCandidates = 0;
             int unknownEdges = 0;
+            int analysedNationWarPairs = 0;
+            int skippedNationWarPairs = 0;
+            const int maxNationWarPairs = 8; // bounded O(map-size) work per manual scan
             var examples = new List<string>();
             foreach (AocRuntimeWar war in snapshot.GameData.Wars)
             {
+                var participants = new HashSet<int>(war.CurrentAttackers);
+                foreach (int id in war.CurrentDefenders) participants.Add(id);
                 foreach (AocRuntimeNation nation in snapshot.GameData.Nations)
                 {
-                    if (nation.Destroyed) continue;
+                    if (nation.Destroyed || !participants.Contains(nation.NumericId)) continue;
+                    if (analysedNationWarPairs >= maxNationWarPairs)
+                    {
+                        skippedNationWarPairs++;
+                        continue;
+                    }
+                    analysedNationWarPairs++;
                     List<PocketResult> candidates = snapshot.GameData.DetectPocketCandidates(war, nation.Id);
                     foreach (PocketResult pocket in candidates)
                     {
@@ -165,6 +176,8 @@ namespace AOC.ModernWarfare.HostProbe
             return "Heuristic pockets: " + components +
                 " | sealed candidates: " + sealedCandidates +
                 " | unknown edges: " + unknownEdges +
+                " | checked: " + analysedNationWarPairs +
+                (skippedNationWarPairs == 0 ? string.Empty : " | skipped: " + skippedNationWarPairs) +
                 (examples.Count == 0 ? string.Empty : " | " + string.Join(", ", examples)) +
                 " (not confirmed encirclements)";
         }
