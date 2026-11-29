@@ -14,6 +14,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 
 add_library(aoc_il2cpp_probe SHARED ../aoc_il2cpp_probe.cpp)
 target_compile_options(aoc_il2cpp_probe PRIVATE -Wall -Wextra -Wpedantic -Werror -fvisibility=hidden)
+target_link_options(aoc_il2cpp_probe PRIVATE "-Wl,-z,max-page-size=16384" "-Wl,-z,common-page-size=16384" "-Wl,-z,relro" "-Wl,-z,now")
 target_link_libraries(aoc_il2cpp_probe PRIVATE dl)
 set_target_properties(aoc_il2cpp_probe PROPERTIES OUTPUT_NAME "aoc_il2cpp_probe")
 
@@ -29,6 +30,7 @@ set_target_properties(aoc_readonly_runtime PROPERTIES OUTPUT_NAME "aoc_readonly_
 
 add_library(aoc_unity_main_thread SHARED ../unity/aoc_unity_main_thread.cpp)
 target_compile_options(aoc_unity_main_thread PRIVATE -Wall -Wextra -Wpedantic -Werror -fvisibility=hidden)
+target_link_options(aoc_unity_main_thread PRIVATE "-Wl,-z,max-page-size=16384" "-Wl,-z,common-page-size=16384" "-Wl,-z,relro" "-Wl,-z,now")
 target_link_libraries(aoc_unity_main_thread PRIVATE log)
 set_target_properties(aoc_unity_main_thread PROPERTIES OUTPUT_NAME "aoc_unity_main_thread")
 
