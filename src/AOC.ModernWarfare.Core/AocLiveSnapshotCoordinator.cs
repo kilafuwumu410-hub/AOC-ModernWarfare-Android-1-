@@ -1,0 +1,71 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+
+namespace AOC.ModernWarfare
+{
+    /// <summary>
+    /// A single read-only capture of the live game's war/nation model and troop
+    /// rendering subsystem. Capture must be called from a verified Unity main-thread
+    /// callback after Il2CppReadOnlyRuntime has been initialized and marked.
+    /// </summary>
+    public sealed class AocLiveGameSnapshot
+    {
+        public DateTime CapturedAtUtc { get; internal set; }
+        public AocGameRuntimeSnapshot? GameData { get; internal set; }
+        public AocTroopManagerSnapshot? Troops { get; internal set; }
+        public string GameDataError { get; internal set; } = string.Empty;
+        public string TroopManagerError { get; internal set; } = string.Empty;
+        public List<FrontlineSector> WarSectors { get; } = new List<FrontlineSector>();
+        public bool HasGameData => GameData != null;
+        public bool HasTroopManager => Troops != null;
+        public bool IsComplete => HasGameData && HasTroopManager;
+        public int NationCount => GameData?.Nations.Count ?? 0;
+        public int DestroyedNationCount => GameData?.DestroyedNationCount ?? 0;
+        public int WarCount => GameData?.Wars.Count ?? 0;
+        public int FrontSectorCount => WarSectors.Count;
+        public string ToDiagnosticLine()
+        {
+            string visualUnits = Troops?.UnitsCount?.ToString(CultureInfo.InvariantCulture) ?? "unknown";
+            string visualMarchers = Troops?.MarchersCount?.ToString(CultureInfo.InvariantCulture) ?? "unknown";
+            string marches = Troops?.MarchCollectionCount?.ToString(CultureInfo.InvariantCulture) ?? "unverified";
+            string reinforcements = Troops?.MovingUnitCollectionCount?.ToString(CultureInfo.InvariantCulture) ?? "unverified";
+            return "[AOC-MW-LIVE-SNAPSHOT]" +
+                " complete=" + IsComplete.ToString().ToLowerInvariant() +
+                " nations=" + NationCount.ToString(CultureInfo.InvariantCulture) +
+                " destroyed_nations=" + DestroyedNationCount.ToString(CultureInfo.InvariantCulture) +
+                " wars=" + WarCount.ToString(CultureInfo.InvariantCulture) +
+                " war_sectors=" + FrontSectorCount.ToString(CultureInfo.InvariantCulture) +
+                " troop_visual_units=" + visualUnits +
+                " troop_visual_marchers=" + visualMarchers +
+                " march_objects=" + marches +
+                " reinforcement_objects=" + reinforcements;
+        }
+    }
+    public sealed class AocLiveSnapshotCoordinator
+    {
+        private readonly AocGameDataSnapshotReader _gameReader;
+        private readonly AocTroopManagerSnapshotReader _troopReader;
+        public AocLiveSnapshotCoordinator(Il2CppReadOnlyRuntime runtime)
+        {
+            if (runtime == null) throw new ArgumentNullException(nameof(runtime));
+            _gameReader = new AocGameDataSnapshotReader(runtime);
+            _troopReader = new AocTroopManagerSnapshotReader(runtime);
+        }
+        public AocLiveGameSnapshot CaptureFromScene()
+        {
+            var snapshot = new AocLiveGameSnapshot { CapturedAtUtc = DateTime.UtcNow };
+            try
+            {
+                AocGameRuntimeSnapshot gameData = _gameReader.CaptureFromScenePersistentDataManager();
+                snapshot.GameData = gameData;
+                snapshot.WarSectors.AddRange(gameData.CreateWarParticipantSectors());
+            }
+            catch (Exception ex) { snapshot.GameDataError = Describe(ex); }
+            try { snapshot.Troops = _troopReader.CaptureFromScene(); }
+            catch (Exception ex) { snapshot.TroopManagerError = Describe(ex); }
+            return snapshot;
+        }
+        private static string Describe(Exception exception) => exception.GetType().FullName + ": " + exception.Message;
+    }
+}
