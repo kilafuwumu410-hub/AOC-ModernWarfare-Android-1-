@@ -19,7 +19,7 @@ namespace AOC.ModernWarfare.HostProbe
                 if (!Directory.Exists(full)) return;
                 _directory = full; _path = Path.Combine(full, "AOC_ModernWarfare_LiveProbe.log"); _writeFailed = false;
             }
-            Write("TRACE_START version=0.3.13");
+            Write("TRACE_START version=0.3.15");
         }
         public static void Write(string message)
         {
