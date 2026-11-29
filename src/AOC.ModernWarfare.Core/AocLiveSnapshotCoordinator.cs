@@ -31,6 +31,10 @@ namespace AOC.ModernWarfare
             string visualMarchers = Troops?.MarchersCount?.ToString(CultureInfo.InvariantCulture) ?? "unknown";
             string marches = Troops?.MarchCollectionCount?.ToString(CultureInfo.InvariantCulture) ?? "unverified";
             string reinforcements = Troops?.MovingUnitCollectionCount?.ToString(CultureInfo.InvariantCulture) ?? "unverified";
+            string warBorders = Troops?.WarBorderCollectionCount?.ToString(CultureInfo.InvariantCulture) ?? "unverified";
+            string unitsByTileType = Troops != null && Troops.WarBorders.Count > 0
+                ? Troops.WarBorders[0].UnitsByTileRuntimeType
+                : "unverified";
             return "[AOC-MW-LIVE-SNAPSHOT]" +
                 " complete=" + IsComplete.ToString().ToLowerInvariant() +
                 " nations=" + NationCount.ToString(CultureInfo.InvariantCulture) +
@@ -45,7 +49,9 @@ namespace AOC.ModernWarfare
                 " troop_visual_units=" + visualUnits +
                 " troop_visual_marchers=" + visualMarchers +
                 " march_objects=" + marches +
-                " reinforcement_objects=" + reinforcements;
+                " reinforcement_objects=" + reinforcements +
+                " war_borders=" + warBorders +
+                " first_units_by_tile_type=" + unitsByTileType;
         }
     }
     public sealed class AocLiveSnapshotCoordinator
