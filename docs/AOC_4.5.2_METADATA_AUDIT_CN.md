@@ -72,6 +72,22 @@
 
 它还存在 `isTheCapital()` 和 `GetNeighbours()` 等方法名，但当前读取器不调用它们。资本/补给根尚未在运行时验证，因此本阶段不会把 largest connected component 的近似值伪装成真实补给网络。
 
+### 战斗效率与原版部队显示链
+
+额外检查到以下方法名称和元数据签名：
+
+- `Nation.GetDisplayCE()`：返回整数显示值。
+- `Nation.DisplayCEtoInternal(int ce)`：单参数转换方法。
+- `Nation.ModifyCE(int amount)`：单参数修改方法。
+- `Nation.IncreaseCE(...)` / `Nation.DecreaseCE(...)`：单参数调整方法。
+- `TroopManager.CEToStep(Nation)`：接收 Nation，返回整数。
+- `TroopManager.UpdateWarBorder(Nation, Nation)`：按双方国家更新 WarBorder。
+- 还存在 `CreateUnitGO`、`MakeReinforcementUnit`、`AddReinforcements`、`TryReinforceSide` 和 `SendReinforcements` 等视觉部队/增援路径。
+
+这表明原版至少存在一条“国家 CE → CEToStep → WarBorder/单位图像与增援”的显示逻辑线。具体换算公式、CE 的量纲及每个 `unitsByTile` 项目代表什么，仍须通过目标设备的运行时类型和行为验证；仅凭方法名称不能推断它等于士兵人数。
+
+0.3.20 因此增加了**每个 War 的双方 CombatEfficiency 原始分值合计**，供只读前线摘要使用。该值必须标注为 Combat Efficiency Score（战斗效率分值），不能标注为人头、士兵数或真实兵力。当前不调用 `ModifyCE`、`IncreaseCE`、`DecreaseCE` 或 TroopManager 的游戏方法，也不改写游戏状态。
+
 ### TroopManager / WarBorder
 
 `TroopManager` 提供：
