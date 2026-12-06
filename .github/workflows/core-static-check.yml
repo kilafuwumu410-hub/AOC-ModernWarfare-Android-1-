@@ -9,8 +9,8 @@ on:
 # Keep only the newest validation attempt for a branch/PR ref. This prevents
 # queued commits from consuming runners after a newer source revision exists.
 concurrency:
-  group: aocmw-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: aocmw-${{ github.workflow }}-${{ github.ref }}-${{ github.sha }}
+  cancel-in-progress: false
 
 jobs:
   core-build-and-contract:
