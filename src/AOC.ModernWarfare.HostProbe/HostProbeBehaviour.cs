@@ -6,8 +6,8 @@ using UnityEngine;
 namespace AOC.ModernWarfare.HostProbe
 {
     /// <summary>
-    /// Managed-only host. Native diagnostic is strictly one button press per stage.
-    /// No automatic startup, retries, game object search, or gameplay writes.
+    /// Managed-only host. Each native diagnostic operation is an isolated manual stage.
+    /// Stage zero is strictly file metadata validation; no Unity API or native loader.
     /// </summary>
     public sealed class HostProbeBehaviour : MonoBehaviour
     {
@@ -38,10 +38,9 @@ namespace AOC.ModernWarfare.HostProbe
 
         private void Awake()
         {
-            _log?.LogInfo("[AOC-MW-0.3.22] UNITY_AWAKE thread=" +
-                Environment.CurrentManagedThreadId +
-                " plugin_load_thread=" + _pluginLoadThreadId +
-                " native_load=NOT_ATTEMPTED");
+            _log?.LogInfo("[AOC-MW-0.3.23] UNITY_AWAKE thread=" +
+                Environment.CurrentManagedThreadId + " plugin_load_thread=" +
+                _pluginLoadThreadId + " native_load=NOT_ATTEMPTED");
         }
 
         private void Update()
@@ -51,14 +50,14 @@ namespace AOC.ModernWarfare.HostProbe
             if (!_firstUpdateLogged)
             {
                 _firstUpdateLogged = true;
-                _log?.LogInfo("[AOC-MW-0.3.22] UNITY_UPDATE_FIRST thread=" +
+                _log?.LogInfo("[AOC-MW-0.3.23] UNITY_UPDATE_FIRST thread=" +
                     Environment.CurrentManagedThreadId + " plugin_load_thread=" +
                     _pluginLoadThreadId + " frame=" + frame);
             }
             if (frame >= 600 && frame % 600 == 0 && frame != _lastHeartbeatFrame)
             {
                 _lastHeartbeatFrame = frame;
-                _log?.LogInfo("[AOC-MW-0.3.22] UNITY_UPDATE_HEARTBEAT frame=" +
+                _log?.LogInfo("[AOC-MW-0.3.23] UNITY_UPDATE_HEARTBEAT frame=" +
                     frame + " updates=" + _updateCount + " native=MANUAL_STAGED");
             }
         }
@@ -72,48 +71,48 @@ namespace AOC.ModernWarfare.HostProbe
                     if (!_guiUnavailableLogged)
                     {
                         _guiUnavailableLogged = true;
-                        _log?.LogWarning("[AOC-MW-0.3.22] IMGUI_API_UNAVAILABLE");
+                        _log?.LogWarning("[AOC-MW-0.3.23] IMGUI_API_UNAVAILABLE");
                     }
                     return;
                 }
 
                 float width = Math.Max(300f, Math.Min(Screen.width - 24f, 640f));
                 float left = 12f;
-                float top = 28f;
+                float top = 24f;
                 float inner = width - 24f;
                 AocStagedNativeDiagnostic? diag = _diagnostic;
 
-                InvokeGui(_guiBoxMethod!, new Rect(left, top, width, 320f),
-                    "AOC Modern Warfare 0.3.22 — STAGED NATIVE DIAGNOSTIC");
+                InvokeGui(_guiBoxMethod!, new Rect(left, top, width, 326f),
+                    "AOC Modern Warfare 0.3.23 — CACHE STAGE ISOLATION");
                 InvokeGui(_guiLabelMethod!, new Rect(left + 12f, top + 27f, inner, 22f),
                     "Plugin: ACTIVE | Unity Update: " + (_firstUpdateLogged ? "OK" : "WAITING"));
                 InvokeGui(_guiLabelMethod!, new Rect(left + 12f, top + 50f, inner, 22f),
                     "Native auto-load: OFF | Game object reads: OFF");
                 InvokeGui(_guiLabelMethod!, new Rect(left + 12f, top + 74f, inner, 22f),
-                    "Completed stages: " + (diag?.CompletedStages ?? 0) + "/6");
-                InvokeGui(_guiLabelMethod!, new Rect(left + 12f, top + 98f, inner, 28f),
-                    "Status: " + (diag?.Status ?? "WAITING_FOR_MANUAL_STAGE_0"));
-                InvokeGui(_guiLabelMethod!, new Rect(left + 12f, top + 130f, inner, 56f),
-                    Limit(diag?.Details ?? "No native operation has run. Stage 0 only prepares a private cache copy.", 180));
-                InvokeGui(_guiLabelMethod!, new Rect(left + 12f, top + 190f, inner, 40f),
-                    Limit(_lastError, 150));
-                InvokeGui(_guiLabelMethod!, new Rect(left + 12f, top + 232f, inner, 22f),
+                    "Completed stages: " + (diag?.CompletedStages ?? 0) + "/" + (diag?.TotalStages ?? 9));
+                InvokeGui(_guiLabelMethod!, new Rect(left + 12f, top + 98f, inner, 36f),
+                    "Next: " + (diag?.NextAction ?? "RUN STAGE 0 — CHECK PLUGIN FOLDER ONLY"));
+                InvokeGui(_guiLabelMethod!, new Rect(left + 12f, top + 138f, inner, 60f),
+                    Limit(diag?.Details ?? "Stage 0 checks only the plugin folder and sidecar file metadata. No Unity API, native API, cache copy or resolver operation.", 190));
+                InvokeGui(_guiLabelMethod!, new Rect(left + 12f, top + 201f, inner, 42f),
+                    Limit(_lastError, 145));
+                InvokeGui(_guiLabelMethod!, new Rect(left + 12f, top + 247f, inner, 22f),
                     "Frames: " + Time.frameCount + " | Updates: " + _updateCount);
-                InvokeGui(_guiLabelMethod!, new Rect(left + 12f, top + 254f, inner, 30f),
-                    "Tap once, wait, inspect result, then decide whether to continue.");
+                InvokeGui(_guiLabelMethod!, new Rect(left + 12f, top + 270f, inner, 22f),
+                    "One tap = one operation. Wait for result before continuing.");
 
                 if (diag == null || (!diag.Faulted && !diag.Complete))
                 {
-                    string action = diag?.NextAction ?? "RUN STAGE 0 — PREPARE PRIVATE CACHE";
-                    if (InvokeGuiButton(_guiButtonMethod!, new Rect(left + 12f, top + 284f, inner, 28f), action))
+                    string action = diag?.NextAction ?? "RUN STAGE 0 — CHECK PLUGIN FOLDER ONLY";
+                    if (InvokeGuiButton(_guiButtonMethod!, new Rect(left + 12f, top + 292f, inner, 26f), action))
                         RunNextStage();
                 }
                 else
                 {
                     string finalState = diag.Faulted
-                        ? "LOCKED — disable this build after recording the failed stage"
+                        ? "LOCKED — disable this build after recording failed stage"
                         : "DONE — no game data or objects were read";
-                    InvokeGui(_guiLabelMethod!, new Rect(left + 12f, top + 284f, inner, 28f), finalState);
+                    InvokeGui(_guiLabelMethod!, new Rect(left + 12f, top + 292f, inner, 26f), finalState);
                 }
             }
             catch (Exception ex)
@@ -121,7 +120,7 @@ namespace AOC.ModernWarfare.HostProbe
                 if (!_guiUnavailableLogged)
                 {
                     _guiUnavailableLogged = true;
-                    _log?.LogWarning("[AOC-MW-0.3.22] IMGUI_DRAW_FAILED " +
+                    _log?.LogWarning("[AOC-MW-0.3.23] IMGUI_DRAW_FAILED " +
                         ex.GetType().FullName + ": " + ex.Message);
                 }
             }
@@ -134,10 +133,10 @@ namespace AOC.ModernWarfare.HostProbe
             try
             {
                 int stage = _diagnostic.CompletedStages;
-                _log?.LogWarning("[AOC-MW-0.3.22] BEGIN_STAGE " + stage +
+                _log?.LogWarning("[AOC-MW-0.3.23] BEGIN_STAGE " + stage +
                     " " + _diagnostic.NextAction);
                 _diagnostic.RunNextStage();
-                _log?.LogInfo("[AOC-MW-0.3.22] STAGE_PASSED completed=" +
+                _log?.LogInfo("[AOC-MW-0.3.23] STAGE_PASSED completed=" +
                     _diagnostic.CompletedStages + " status=" + _diagnostic.Status +
                     " details=" + _diagnostic.Details);
                 _lastError = string.Empty;
@@ -145,7 +144,7 @@ namespace AOC.ModernWarfare.HostProbe
             catch (Exception ex)
             {
                 _lastError = ex.GetType().FullName + ": " + ex.Message;
-                _log?.LogError("[AOC-MW-0.3.22] STAGE_FAILED_LOCKED " + _lastError);
+                _log?.LogError("[AOC-MW-0.3.23] STAGE_FAILED_LOCKED " + _lastError);
             }
         }
 
@@ -196,8 +195,7 @@ namespace AOC.ModernWarfare.HostProbe
 
         private void OnDestroy()
         {
-            // Never dlclose a sidecar that may own an IL2CPP preflight handle.
-            _log?.LogInfo("[AOC-MW-0.3.22] UNITY_COMPONENT_DESTROYED updates=" + _updateCount);
+            _log?.LogInfo("[AOC-MW-0.3.23] UNITY_COMPONENT_DESTROYED updates=" + _updateCount);
         }
     }
 }

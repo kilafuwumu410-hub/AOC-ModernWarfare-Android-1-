@@ -158,7 +158,7 @@ AOC_EXPORT int aoc_rt_abi_version_v1(){return 1;}
 #else
 #define AOC_BUILD_TARGET "host-test"
 #endif
-AOC_EXPORT const char* aoc_rt_build_id_v1(){return "AOCMW-0.3.22;abi=1;package=com.JoySparkGames.AgesofConflict;game=4.5.2;unity=6000.3.8f1;metadata=39;target=" AOC_BUILD_TARGET;}
+AOC_EXPORT const char* aoc_rt_build_id_v1(){return "AOCMW-0.3.23;abi=1;package=com.JoySparkGames.AgesofConflict;game=4.5.2;unity=6000.3.8f1;metadata=39;target=" AOC_BUILD_TARGET;}
 // Stage-safe native preflight: dlopen + dlsym only. It does NOT call any IL2CPP API.
 // The library handle and resolved function pointers are retained for the later Initialize stage.
 AOC_EXPORT int aoc_rt_preflight_il2cpp_v1(){

@@ -10,7 +10,7 @@ namespace AOC.ModernWarfare.HostProbe
     {
         public const string PluginGuid = "com.aoc.modernwarfare.hostprobe";
         public const string PluginName = "AOC Modern Warfare Staged Native Diagnostic";
-        public const string PluginVersion = "0.3.22.0";
+        public const string PluginVersion = "0.3.23.0";
 
         public override void Load()
         {
@@ -22,7 +22,7 @@ namespace AOC.ModernWarfare.HostProbe
 
             HostProbeBehaviour.Initialize(Log, loadThreadId, pluginDirectory);
             Log.LogInfo(
-                "[AOC-MW-0.3.22] PLUGIN_LOAD managed_only=true native_diagnostic=MANUAL_ONLY" +
+                "[AOC-MW-0.3.23] PLUGIN_LOAD managed_only=true native_diagnostic=MANUAL_ONLY" +
                 " package_target=com.JoySparkGames.AgesofConflict load_thread=" + loadThreadId);
             AddComponent<HostProbeBehaviour>();
         }
