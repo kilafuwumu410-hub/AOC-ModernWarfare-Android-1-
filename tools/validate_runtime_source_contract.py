@@ -33,8 +33,8 @@ header = read("native/aoc_readonly_runtime.h")
 workflow = read(".github/workflows/core-static-check.yml")
 packer = read("tools/package_candidate_modpack_0_3_22.py")
 
-checks["HostProbe version is 0.3.22"] = 'PluginVersion = "0.3.22.0"' in plugin
-checks["0.3.22 staged diagnostic overlay is present"] = "STAGED NATIVE DIAGNOSTIC" in host and "private void OnGUI()" in host
+checks["HostProbe version is 0.3.23"] = 'PluginVersion = "0.3.23.0"' in plugin
+checks["0.3.23 cache-stage overlay is present"] = "CACHE STAGE ISOLATION" in host and "private void OnGUI()" in host
 checks["Unity GUI remains reflection-resolved"] = "UnityEngine.IMGUIModule" in host and "ResolveGuiMethods" in host
 checks["one stage is invoked per button press"] = "RunNextStage();" in host and "RUN STAGE 0" in host
 checks["managed Load/Awake/Update never loads native sidecar"] = (
@@ -46,13 +46,23 @@ checks["HostProbe has no background-thread startup path"] = "System.Threading" n
 checks["HostProbe has no P/Invoke imports"] = "DllImport" not in host
 checks["HostProbe project references Core assembly"] = 'ProjectReference Include="../AOC.ModernWarfare.Core/AOC.ModernWarfare.Core.csproj"' in project
 checks["plugin load marker explicitly reports no native load"] = "native_load=NOT_ATTEMPTED" in host
-checks["stage runner has exactly six named gates"] = "PREPARE PRIVATE CACHE" in staged and "LOAD SIDECAR ONLY" in staged and "CHECK ABI AND BUILD ID" in staged and "PREFLIGHT libil2cpp SYMBOLS" in staged and "INITIALIZE READ-ONLY BRIDGE" in staged and "CHECK UNITY / IL2CPP THREAD" in staged
-checks["stage 0 only prepares private sidecar and checks path"] = "AocNativeLibraryBootstrap.Configure(_pluginDirectory)" in staged and "StagedRuntimePath" in staged
-checks["stage 1 only loads sidecar file"] = "NativeLibrary.Load(path)" in staged and "No IL2CPP API is called here" in staged
-checks["stage 2 inspects only ABI and build identity"] = "aoc_rt_abi_version_v1" in staged and "aoc_rt_build_id_v1" in staged and "AOCMW-0.3.22;abi=1;" in staged
-checks["stage 3 calls only the explicit native preflight export"] = "aoc_rt_preflight_il2cpp_v1" in staged and "_preflight()" in staged
-checks["stage 4 initializes bridge without scene search"] = "_runtime.Initialize(IntPtr.Zero)" in staged and "No game object access performed" in staged
-checks["stage 5 checks VM main thread separately"] = "_runtime.MarkCurrentThreadAsUnityMainThread()" in staged
+checks["stage runner has exactly nine named gates"] = all(x in staged for x in ["CHECK PLUGIN FOLDER ONLY", "READ UNITY PRIVATE CACHE PATH", "COPY SIDECAR TO PRIVATE CACHE", "REGISTER DLL RESOLVER", "LOAD SIDECAR ONLY", "CHECK ABI AND BUILD ID", "PREFLIGHT libil2cpp SYMBOLS", "INITIALIZE READ-ONLY BRIDGE", "CHECK UNITY / IL2CPP THREAD"])
+checks["stage 0 only checks plugin directory and sidecar metadata"] = "ValidatePackagedSidecar(_pluginDirectory)" in staged and "ValidatePackagedSidecar" in bootstrap and "Application.temporaryCachePath" not in staged and "NativeLibrary" not in staged
+checks["stage 1 only reads Unity private cache path"] = "ResolvePrivateCachePath()" in staged and "Application.temporaryCachePath" in bootstrap
+
+checks["stage 0 contains no Unity, NativeLibrary, resolver or native calls"] = "ValidatePackagedSidecar" in staged and all(x not in staged[staged.find("private void ValidatePluginFolderOnly"):staged.find("private void ReadUnityPrivateCachePathOnly")] for x in ["Application.", "NativeLibrary", "RegisterResolver", "DllImport"])
+checks["cache path query is isolated from file writes"] = "Directory.CreateDirectory" not in bootstrap[bootstrap.find("public static string ResolvePrivateCachePath"):bootstrap.find("public static string CopySidecarToPrivateCache")]
+checks["sidecar file copy is isolated from resolver registration"] = "SetDllImportResolver" not in bootstrap[bootstrap.find("public static string CopySidecarToPrivateCache"):bootstrap.find("public static void RegisterResolver")]
+checks["resolver registration does not load a native library"] = "NativeLibrary.Load" not in bootstrap[bootstrap.find("public static void RegisterResolver"):bootstrap.find("public static IntPtr AcquireIl2CppHandle")]
+checks["stage runner maps all nine operations in order"] = all(x in staged for x in ["case 0: ValidatePluginFolderOnly()", "case 1: ReadUnityPrivateCachePathOnly()", "case 2: CopySidecarOnly()", "case 3: RegisterResolverOnly()", "case 4: LoadSidecarOnly()", "case 5: CheckAbiAndBuildId()", "case 6: PreflightIl2CppSymbols()", "case 7: InitializeReadOnlyBridge()", "case 8: CheckUnityIl2CppThread()"])
+checks["stage 6 runs libil2cpp symbol preflight"] = "case 6: PreflightIl2CppSymbols()" in staged and "aoc_rt_preflight_il2cpp_v1" in staged
+checks["stage 7 initializes bridge without scene search"] = "case 7: InitializeReadOnlyBridge()" in staged and "_runtime.Initialize(IntPtr.Zero)" in staged
+checks["stage 8 checks VM main thread"] = "case 8: CheckUnityIl2CppThread()" in staged and "_runtime.MarkCurrentThreadAsUnityMainThread()" in staged
+
+checks["stage 2 only copies and verifies sidecar file"] = "CopySidecarToPrivateCache" in staged and "ComputeSha256" in bootstrap
+checks["stage 3 only registers resolver without loading native code"] = "RegisterResolver(_pluginDirectory, _stagedSidecarPath)" in staged and "SetDllImportResolver" in bootstrap
+checks["stage 4 is the only explicit sidecar load stage"] = "case 4: LoadSidecarOnly()" in staged and "NativeLibrary.Load(_stagedSidecarPath)" in staged
+checks["stage 5 checks ABI/build ID only"] = "case 5: CheckAbiAndBuildId()" in staged and "AOCMW-0.3.23;abi=1;" in staged
 checks["stage runner locks after first managed failure"] = "_faulted = true" in staged and "if (_faulted || Complete) return;" in staged
 checks["stage runner never automatically advances multiple steps"] = "RunNextStage()" in staged and "for (" not in staged and "while (" not in staged
 checks["staged runner does not read Nation, War or map fields"] = all(x not in staged for x in ["ReadInt32(", "ReadString(", "ReadObject(", "CaptureFromScene", "Nation.tiles", "WarBorder"])
@@ -60,8 +70,8 @@ checks["native sidecar handle is intentionally retained"] = "_sidecarHandle = Na
 checks["native bootstrap exposes private staged copy path"] = "StagedRuntimePath => _stagedRuntimePath" in bootstrap and "Application.temporaryCachePath" in bootstrap
 
 checks["native ABI declares a separate preflight function"] = "aoc_rt_preflight_il2cpp_v1" in header
-checks["native sidecar identity is 0.3.22"] = "AOCMW-0.3.22;abi=1;" in cpp
-checks["managed bridge requires 0.3.22 build identity"] = "AOCMW-0.3.22;abi=1;" in bridge
+checks["native sidecar identity is 0.3.23"] = "AOCMW-0.3.23;abi=1;" in cpp
+checks["managed bridge requires 0.3.23 build identity"] = "AOCMW-0.3.23;abi=1;" in bridge
 preflight_start = cpp.find("AOC_EXPORT int aoc_rt_preflight_il2cpp_v1()")
 preflight_end = cpp.find("AOC_EXPORT int aoc_rt_initialize_v1", preflight_start)
 preflight_body = cpp[preflight_start:preflight_end] if preflight_start >= 0 and preflight_end > preflight_start else ""
@@ -105,10 +115,10 @@ checks["multi-country CE aggregation has a behavior test"] = "multi-country raw 
 checks["diagnostic coordinator keeps raw CE score label"] = "war_ce_raw_scores" in coordinator
 
 checks["0.3.22 packager includes HostProbe, Core and native library"] = all(x in packer for x in ["AOC.ModernWarfare.HostProbe.dll", "AOC.ModernWarfare.Core.dll", "libaoc_readonly_runtime.so"])
-checks["0.3.22 packager sets staged diagnostic version"] = "0.3.22-staged-native-diagnostic" in packer
+checks["0.3.23 packager sets cache-stage-isolation version"] = "0.3.23-cache-stage-isolation" in packer
 checks["CI builds pinned Android ARM64 sidecar"] = "android-native-build:" in workflow and "ANDROID_ABI=arm64-v8a" in workflow and "aoc_readonly_runtime" in workflow
-checks["CI packages 0.3.22 HostProbe and Core artifacts"] = "aoc-modern-warfare-0.3.22-hostprobe-candidate" in workflow and "AOC.ModernWarfare.Core.dll" in workflow
-checks["CI creates 0.3.22 staged diagnostic package"] = "AOC_ModernWarfare_0.3.22_StagedNativeDiagnostic_Modpack.zip" in workflow
+checks["CI packages 0.3.23 HostProbe and Core artifacts"] = "aoc-modern-warfare-0.3.23-hostprobe-candidate" in workflow and "AOC.ModernWarfare.Core.dll" in workflow
+checks["CI creates 0.3.23 cache-stage-isolation package"] = "AOC_ModernWarfare_0.3.23_CacheStageIsolation_Modpack.zip" in workflow
 checks["CI waits for managed and native candidate builds"] = "needs: [hostprobe-candidate-build, android-native-build]" in workflow
 
 failed = [name for name, ok in checks.items() if not ok]
