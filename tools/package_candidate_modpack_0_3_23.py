@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Package the 0.3.23 cache stage isolation candidate."""
+"""Package the 0.3.24 cache stage isolation candidate."""
 from __future__ import annotations
 
 import argparse
@@ -34,7 +34,7 @@ def main() -> int:
 
     with tempfile.TemporaryDirectory(prefix="aocmw-live-diagnostic-") as tmp:
         root = Path(tmp)
-        pack = root / "AOC_ModernWarfare_0.3.23"
+        pack = root / "AOC_ModernWarfare_0.3.24"
         plugins = pack / "plugins"
         plugins.mkdir(parents=True)
 
@@ -43,11 +43,11 @@ def main() -> int:
         (plugins / "libaoc_readonly_runtime.so").write_bytes(native)
 
         manifest = {
-            "name": "AOC Modern Warfare 0.3.23 CACHE STAGE ISOLATION",
+            "name": "AOC Modern Warfare 0.3.24 ANDROID PRIVATE CACHE",
             "packageName": "com.JoySparkGames.AgesofConflict",
             "createdAt": int(time.time() * 1000),
             "modCount": 2,
-            "version": "0.3.23-cache-stage-isolation",
+            "version": "0.3.24-cache-stage-isolation",
             "description": (
                 "Opt-in read-only live diagnostic for Ages of Conflict 4.5.2 ARM64. "
                 "Native loading is OFF until the user presses the in-game button. "
@@ -63,11 +63,11 @@ def main() -> int:
             json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
         )
         (pack / "README_CN.txt").write_text(
-            "AOC Modern Warfare 0.3.23 分阶段原生诊断候选版\n"
+            "AOC Modern Warfare 0.3.24 分阶段原生诊断候选版\n"
             "目标：Ages of Conflict 4.5.2 / Unity 6000.3.8f1 / Android ARM64。\n"
             "重要：插件启动时不加载原生库。诊断按九个阶段分开执行，每次点击只推进一个阶段。\n"
-            "阶段依次为：检查插件目录、读取 Unity 私有缓存路径、复制 sidecar、注册 resolver、加载 sidecar、检查 ABI、预检 libil2cpp 符号、初始化只读桥、检查线程。\n"
-            "第 0 阶段只做托管文件存在性和文件大小检查，不调用 Unity API、NativeLibrary 或 resolver。任一阶段失败会锁住后续步骤。\n"
+            "阶段依次为：检查插件目录、解析 Android 游戏包私有缓存目录、复制 sidecar、注册 resolver、加载 sidecar、检查 ABI、预检 libil2cpp 符号、初始化只读桥、检查线程。\n"
+            "第 0 阶段只做托管文件存在性和文件大小检查。第 1 阶段只检查目标游戏包的 Android 私有缓存目录，不调用 Unity Application、Java/JNI 或 NativeLibrary，不创建/写入文件。任一阶段失败会锁住后续步骤。\n"
             "本版本不会查找 GameData/Nation/War 场景对象，不扫描地图，也不修改游戏状态。\n"
             "combatEfficiency 只显示为 CE 分值，不代表士兵人数；TroopManager 全局计数也不是国家兵力。\n"
             "若手动加载阶段崩溃，请禁用本版本并恢复 0.3.19 托管基线。\n",
@@ -86,27 +86,27 @@ def main() -> int:
             raise zipfile.BadZipFile(f"CRC failure: {bad}")
         names = set(check.namelist())
         required = {
-            "AOC_ModernWarfare_0.3.23/modpack.json",
-            "AOC_ModernWarfare_0.3.23/README_CN.txt",
-            "AOC_ModernWarfare_0.3.23/plugins/AOC.ModernWarfare.HostProbe.dll",
-            "AOC_ModernWarfare_0.3.23/plugins/AOC.ModernWarfare.Core.dll",
-            "AOC_ModernWarfare_0.3.23/plugins/libaoc_readonly_runtime.so",
+            "AOC_ModernWarfare_0.3.24/modpack.json",
+            "AOC_ModernWarfare_0.3.24/README_CN.txt",
+            "AOC_ModernWarfare_0.3.24/plugins/AOC.ModernWarfare.HostProbe.dll",
+            "AOC_ModernWarfare_0.3.24/plugins/AOC.ModernWarfare.Core.dll",
+            "AOC_ModernWarfare_0.3.24/plugins/libaoc_readonly_runtime.so",
         }
         missing = required - names
         if missing:
             raise RuntimeError(f"Package is missing: {sorted(missing)}")
         dlls = sorted(n for n in names if n.lower().endswith(".dll"))
         expected_dlls = sorted([
-            "AOC_ModernWarfare_0.3.23/plugins/AOC.ModernWarfare.HostProbe.dll",
-            "AOC_ModernWarfare_0.3.23/plugins/AOC.ModernWarfare.Core.dll",
+            "AOC_ModernWarfare_0.3.24/plugins/AOC.ModernWarfare.HostProbe.dll",
+            "AOC_ModernWarfare_0.3.24/plugins/AOC.ModernWarfare.Core.dll",
         ])
         if dlls != expected_dlls:
             raise RuntimeError(f"Unexpected managed assembly list: {dlls}")
-        manifest_path = "AOC_ModernWarfare_0.3.23/modpack.json"
+        manifest_path = "AOC_ModernWarfare_0.3.24/modpack.json"
         manifest = json.loads(check.read(manifest_path).decode("utf-8"))
-        if manifest.get("version") != "0.3.23-cache-stage-isolation" or manifest.get("modCount") != 2:
-            raise RuntimeError("Unexpected 0.3.23 manifest metadata")
-        native_member = "AOC_ModernWarfare_0.3.23/plugins/libaoc_readonly_runtime.so"
+        if manifest.get("version") != "0.3.24-cache-stage-isolation" or manifest.get("modCount") != 2:
+            raise RuntimeError("Unexpected 0.3.24 manifest metadata")
+        native_member = "AOC_ModernWarfare_0.3.24/plugins/libaoc_readonly_runtime.so"
         if check.getinfo(native_member).file_size < 4096:
             raise RuntimeError("Native sidecar is unexpectedly small")
 

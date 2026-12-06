@@ -1,38 +1,48 @@
-# AOC Modern Warfare 0.3.23 — 缓存阶段隔离候选版
+# AOC Modern Warfare 0.3.24 — Android 私有缓存路径候选版
 
-## 设备反馈与判断边界
+## 设备反馈与定位
 
-用户报告 0.3.22 在点击 `PREPARE PRIVATE CACHE`（阶段 0）后闪退。0.3.22 阶段 0 将以下动作放在一起：访问 Unity `Application.temporaryCachePath`、目录/文件操作、SHA-256 复制校验以及注册 `NativeLibrary.SetDllImportResolver`。
+用户在 0.3.23 上确认：
+- Stage 0 `CHECK PLUGIN FOLDER ONLY` 通过。
+- Stage 1 `READ UNITY PRIVATE CACHE PATH` 失败。
+- 异常为 `UnityEngine.Application::get_temporaryCachePath_Injected was not resolved`。
 
-因此，只能确认退出发生在这个组合阶段；尚不能确定 Unity 缓存属性、文件操作或 resolver 注册中哪一项导致进程退出。不能将其归因于 IL2CPP 初始化，因为此前尚未执行阶段 3 之后的操作。
+因此，失败点是 Unity 缓存路径属性的 IL2CPP 方法解析；当前证据不支持将其归因于存储权限、缓存目录不存在、文件复制或原生库加载。
 
-用户已确认 0.3.19 恢复后可正常进入游戏，保留其作为回退版本。
+## 0.3.24 修改
 
-## 0.3.23 的变化
+- 完全移除 `Application.temporaryCachePath` 调用。
+- 不改用另一条 Unity 或 AndroidJavaObject 桥接调用，避免重复依赖未验证的 Unity IL2CPP 包装层。
+- Stage 1 只检查目标包名对应的 Android 私有缓存目录候选路径：
+  - `/data/user/0/com.JoySparkGames.AgesofConflict/cache`
+  - `/data/data/com.JoySparkGames.AgesofConflict/cache`
+  - `/data/user_de/0/com.JoySparkGames.AgesofConflict/cache`
+- Stage 1 使用托管 `System.IO.File.GetAttributes` 读取目录属性，不创建目录、不写文件、不调用 Unity API、JNI 或 NativeLibrary。
+- 仅接受目标游戏包名的私有目录；不会回退到共享存储。
+- 如果候选路径均不可访问，显示经过检查的路径并锁住后续阶段。
 
-0.3.23 将 0.3.22 的复合阶段 0 再拆分，变成九个独立阶段：
+## 九个手动阶段
 
-| 阶段 | 唯一动作 | 明确不做 |
-|---|---|---|
-| 0 | 检查插件目录、sidecar 是否存在及文件大小 | 不调用 Unity API、不复制文件、不加载原生库、不注册 resolver |
-| 1 | 读取并验证 Unity 私有缓存路径 | 不创建目录、不写文件 |
-| 2 | 将 sidecar 复制到私有缓存并校验 SHA-256 | 不调用 Unity API、不加载原生库 |
-| 3 | 注册 Core DllImport resolver | 不加载原生库 |
-| 4 | 单独加载 sidecar | 不调用导出函数 |
-| 5 | 检查 ABI 和 Build ID | 不打开 libil2cpp |
-| 6 | dlopen libil2cpp 并 dlsym 所需导出 | 不调用 IL2CPP API 函数 |
-| 7 | 初始化只读桥接 | 不查找任何场景对象 |
-| 8 | 单独检查/注册当前 Unity / IL2CPP VM 线程 | 不读取游戏数据 |
+| 阶段 | 唯一动作 |
+|---|---|
+| 0 | 检查插件目录、sidecar 存在性和文件大小 |
+| 1 | 解析并验证 Android 游戏包私有缓存目录 |
+| 2 | 复制 sidecar 并验证 SHA-256 |
+| 3 | 注册 DllImport resolver，不加载原生库 |
+| 4 | 单独加载 sidecar |
+| 5 | 检查 ABI 和 Build ID |
+| 6 | 打开 libil2cpp 并解析符号，不调用 IL2CPP API |
+| 7 | 初始化只读桥，不查找场景对象 |
+| 8 | 检查/注册 Unity / IL2CPP VM 主线程 |
 
-- 每按一次按钮只执行一个阶段。
-- 阶段异常被托管代码捕获后会锁住后续阶段。
-- 原生 SIGSEGV 仍可能直接终止进程，不能被 C# 异常处理捕获。
-- 0.3.23 仍不搜索 GameData/Nation/War，不读取地图或兵力，不修改游戏状态和存档。
+每次按键只运行一个阶段。托管异常会锁住后续阶段；原生崩溃仍可能直接终止进程。
 
-## CI 与设备状态
+## 验证边界
 
-本分支必须通过 Core、HostProbe、Android ARM64 sidecar 和 ZIP 打包四组 CI 才能形成候选安装包。CI 通过不代表手机端验证。0.3.23 尚未在目标设备测试。
+CI 通过仅能证明源码检查、托管候选构建、ARM64 sidecar 构建和 ZIP 结构通过，不代表目标手机运行通过。0.3.24 仍须逐阶段在手机上测试。
+
+本版不查找 GameData/Nation/War，不读取地图/兵力，不修改游戏状态或存档，也没有启用动态兵力、AI 修改或包围歼灭玩法。
 
 ## 回退
 
-如果任何阶段再次闪退，禁用 0.3.23，恢复 0.3.19；记下最后点击的阶段编号。不要重复触发失败阶段。
+如果任一阶段使游戏闪退，禁用 0.3.24，恢复已确认可以正常启动的 0.3.19。记录最后点击的阶段号，不重复触发失败阶段。

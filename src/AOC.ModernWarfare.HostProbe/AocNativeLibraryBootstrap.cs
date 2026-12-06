@@ -5,7 +5,6 @@ using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using AOC.ModernWarfare;
-using UnityEngine;
 
 namespace AOC.ModernWarfare.HostProbe
 {
@@ -44,23 +43,45 @@ namespace AOC.ModernWarfare.HostProbe
             return source;
         }
 
-        // Stage 1: query Unity's private cache path only. No directory or file operation.
-        public static string ResolvePrivateCachePath()
+        // Stage 1: resolve the target package's existing Android app-private cache directory.
+        // Uses only managed Android app-private filesystem paths and performs no writes.
+        public static string ResolveAndroidPrivateCacheDirectory()
         {
-            string cachePath = Application.temporaryCachePath;
-            if (string.IsNullOrWhiteSpace(cachePath))
-                throw new PlatformNotSupportedException("Unity Application.temporaryCachePath returned an empty path.");
-            string fullPath = Path.GetFullPath(cachePath).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-            string normalized = fullPath.Replace('\\', '/');
-            if (!normalized.StartsWith("/data/", StringComparison.Ordinal))
-                throw new IOException("Unity temporaryCachePath is not in Android internal app storage: " + normalized);
-            string packageMarker = "/com.JoySparkGames.AgesofConflict/";
-            if (normalized.IndexOf(packageMarker, StringComparison.Ordinal) < 0 &&
-                !normalized.EndsWith("/com.JoySparkGames.AgesofConflict", StringComparison.Ordinal))
-                throw new IOException("Unity temporaryCachePath does not match target game package: " + normalized);
-            if (IsSharedStoragePath(normalized))
-                throw new IOException("Refusing to stage native code in shared storage: " + normalized);
-            return fullPath;
+            const string packageName = "com.JoySparkGames.AgesofConflict";
+            string[] candidates =
+            {
+                Path.Combine("/data/user/0", packageName, "cache"),
+                Path.Combine("/data/data", packageName, "cache"),
+                Path.Combine("/data/user_de/0", packageName, "cache")
+            };
+            var inspected = new List<string>();
+            foreach (string candidate in candidates)
+            {
+                string fullPath = Path.GetFullPath(candidate);
+                string normalized = fullPath.Replace('\\', '/');
+                if (!normalized.StartsWith("/data/", StringComparison.Ordinal) ||
+                    IsSharedStoragePath(normalized))
+                {
+                    inspected.Add(fullPath + " [rejected: not private app storage]");
+                    continue;
+                }
+
+                try
+                {
+                    FileAttributes attributes = File.GetAttributes(fullPath);
+                    if ((attributes & FileAttributes.Directory) != 0)
+                        return fullPath;
+                    inspected.Add(fullPath + " [exists but is not a directory]");
+                }
+                catch (Exception ex)
+                {
+                    inspected.Add(fullPath + " [" + ex.GetType().Name + ": " + ex.Message + "]");
+                }
+            }
+
+            throw new DirectoryNotFoundException(
+                "No existing app-private cache directory was accessible for " + packageName +
+                ". Checked: " + string.Join(" | ", inspected));
         }
 
         // Stage 2: private managed file operations only. Does not call Unity or NativeLibrary.

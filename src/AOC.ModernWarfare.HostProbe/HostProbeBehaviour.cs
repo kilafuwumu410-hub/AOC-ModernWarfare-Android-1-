@@ -38,7 +38,7 @@ namespace AOC.ModernWarfare.HostProbe
 
         private void Awake()
         {
-            _log?.LogInfo("[AOC-MW-0.3.23] UNITY_AWAKE thread=" +
+            _log?.LogInfo("[AOC-MW-0.3.24] UNITY_AWAKE thread=" +
                 Environment.CurrentManagedThreadId + " plugin_load_thread=" +
                 _pluginLoadThreadId + " native_load=NOT_ATTEMPTED");
         }
@@ -50,14 +50,14 @@ namespace AOC.ModernWarfare.HostProbe
             if (!_firstUpdateLogged)
             {
                 _firstUpdateLogged = true;
-                _log?.LogInfo("[AOC-MW-0.3.23] UNITY_UPDATE_FIRST thread=" +
+                _log?.LogInfo("[AOC-MW-0.3.24] UNITY_UPDATE_FIRST thread=" +
                     Environment.CurrentManagedThreadId + " plugin_load_thread=" +
                     _pluginLoadThreadId + " frame=" + frame);
             }
             if (frame >= 600 && frame % 600 == 0 && frame != _lastHeartbeatFrame)
             {
                 _lastHeartbeatFrame = frame;
-                _log?.LogInfo("[AOC-MW-0.3.23] UNITY_UPDATE_HEARTBEAT frame=" +
+                _log?.LogInfo("[AOC-MW-0.3.24] UNITY_UPDATE_HEARTBEAT frame=" +
                     frame + " updates=" + _updateCount + " native=MANUAL_STAGED");
             }
         }
@@ -71,7 +71,7 @@ namespace AOC.ModernWarfare.HostProbe
                     if (!_guiUnavailableLogged)
                     {
                         _guiUnavailableLogged = true;
-                        _log?.LogWarning("[AOC-MW-0.3.23] IMGUI_API_UNAVAILABLE");
+                        _log?.LogWarning("[AOC-MW-0.3.24] IMGUI_API_UNAVAILABLE");
                     }
                     return;
                 }
@@ -83,7 +83,7 @@ namespace AOC.ModernWarfare.HostProbe
                 AocStagedNativeDiagnostic? diag = _diagnostic;
 
                 InvokeGui(_guiBoxMethod!, new Rect(left, top, width, 326f),
-                    "AOC Modern Warfare 0.3.23 — CACHE STAGE ISOLATION");
+                    "AOC Modern Warfare 0.3.24 — ANDROID PRIVATE CACHE");
                 InvokeGui(_guiLabelMethod!, new Rect(left + 12f, top + 27f, inner, 22f),
                     "Plugin: ACTIVE | Unity Update: " + (_firstUpdateLogged ? "OK" : "WAITING"));
                 InvokeGui(_guiLabelMethod!, new Rect(left + 12f, top + 50f, inner, 22f),
@@ -120,7 +120,7 @@ namespace AOC.ModernWarfare.HostProbe
                 if (!_guiUnavailableLogged)
                 {
                     _guiUnavailableLogged = true;
-                    _log?.LogWarning("[AOC-MW-0.3.23] IMGUI_DRAW_FAILED " +
+                    _log?.LogWarning("[AOC-MW-0.3.24] IMGUI_DRAW_FAILED " +
                         ex.GetType().FullName + ": " + ex.Message);
                 }
             }
@@ -133,10 +133,10 @@ namespace AOC.ModernWarfare.HostProbe
             try
             {
                 int stage = _diagnostic.CompletedStages;
-                _log?.LogWarning("[AOC-MW-0.3.23] BEGIN_STAGE " + stage +
+                _log?.LogWarning("[AOC-MW-0.3.24] BEGIN_STAGE " + stage +
                     " " + _diagnostic.NextAction);
                 _diagnostic.RunNextStage();
-                _log?.LogInfo("[AOC-MW-0.3.23] STAGE_PASSED completed=" +
+                _log?.LogInfo("[AOC-MW-0.3.24] STAGE_PASSED completed=" +
                     _diagnostic.CompletedStages + " status=" + _diagnostic.Status +
                     " details=" + _diagnostic.Details);
                 _lastError = string.Empty;
@@ -144,7 +144,7 @@ namespace AOC.ModernWarfare.HostProbe
             catch (Exception ex)
             {
                 _lastError = ex.GetType().FullName + ": " + ex.Message;
-                _log?.LogError("[AOC-MW-0.3.23] STAGE_FAILED_LOCKED " + _lastError);
+                _log?.LogError("[AOC-MW-0.3.24] STAGE_FAILED_LOCKED " + _lastError);
             }
         }
 
@@ -195,7 +195,7 @@ namespace AOC.ModernWarfare.HostProbe
 
         private void OnDestroy()
         {
-            _log?.LogInfo("[AOC-MW-0.3.23] UNITY_COMPONENT_DESTROYED updates=" + _updateCount);
+            _log?.LogInfo("[AOC-MW-0.3.24] UNITY_COMPONENT_DESTROYED updates=" + _updateCount);
         }
     }
 }
