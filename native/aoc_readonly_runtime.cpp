@@ -137,7 +137,7 @@ std::string utf16_to_utf8(const char16_t* data,std::size_t len){
  std::string out;out.reserve(len*2);
  for(std::size_t i=0;i<len;++i){std::uint32_t cp=data[i];if(cp>=0xD800u&&cp<=0xDBFFu&&i+1<len){std::uint32_t lo=data[i+1];if(lo>=0xDC00u&&lo<=0xDFFFu){cp=0x10000u+((cp-0xD800u)<<10u)+(lo-0xDC00u);++i;}}
   if(cp<=0x7Fu)out.push_back(static_cast<char>(cp));
-  else if(cp<=0x7FFu){out.push_back(static_cast<char>(0xC0u|(cp>>6u)));out.push_back(static_cast<char>(0x80u|(cp&0x3Fu));}
+  else if(cp<=0x7FFu){out.push_back(static_cast<char>(0xC0u|(cp>>6u)));out.push_back(static_cast<char>(0x80u|(cp&0x3Fu)));}
   else if(cp<=0xFFFFu){out.push_back(static_cast<char>(0xE0u|(cp>>12u)));out.push_back(static_cast<char>(0x80u|((cp>>6u)&0x3Fu)));out.push_back(static_cast<char>(0x80u|(cp&0x3Fu)));}
   else{out.push_back(static_cast<char>(0xF0u|(cp>>18u)));out.push_back(static_cast<char>(0x80u|((cp>>12u)&0x3Fu)));out.push_back(static_cast<char>(0x80u|((cp>>6u)&0x3Fu)));out.push_back(static_cast<char>(0x80u|(cp&0x3Fu)));}}
  return out;
