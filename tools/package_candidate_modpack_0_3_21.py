@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Package the 0.3.21 manual, read-only live diagnostic candidate."""
+"""Package the 0.3.22 staged native diagnostic candidate."""
 from __future__ import annotations
 
 import argparse
@@ -43,7 +43,7 @@ def main() -> int:
         (plugins / "libaoc_readonly_runtime.so").write_bytes(native)
 
         manifest = {
-            "name": "AOC Modern Warfare 0.3.21 MANUAL LIVE DIAGNOSTIC",
+            "name": "AOC Modern Warfare 0.3.21 STAGED NATIVE DIAGNOSTIC",
             "packageName": "com.JoySparkGames.AgesofConflict",
             "createdAt": int(time.time() * 1000),
             "modCount": 2,
@@ -65,11 +65,10 @@ def main() -> int:
         (pack / "README_CN.txt").write_text(
             "AOC Modern Warfare 0.3.21 手动实时诊断候选版\n"
             "目标：Ages of Conflict 4.5.2 / Unity 6000.3.8f1 / Android ARM64。\n"
-            "重要：插件启动时不会加载原生库。进入游戏后，必须由玩家手动点击面板中的 "
-            "START READ-ONLY DIAGNOSTIC 才会尝试加载。\n"
-            "REFRESH GAME DATA 读取 Nation / War / TroopManager；SCAN MAP GRAPH "
-            "会额外扫描 LandTile 邻接图，可能短暂卡顿，建议先保存测试存档。\n"
-            "本版本只读，不修改国家、战争、地块、兵力、存档或游戏单位。\n"
+            "重要：插件启动时不加载原生库。诊断按六个阶段分开执行，每次点击只推进一个阶段。\n"
+            "阶段依次为：私有缓存准备、加载 sidecar、ABI/Build ID 检查、libil2cpp 导出符号预检、只读桥初始化、线程检查。\n"
+            "每个阶段通过后请先观察面板，不要连续快速点击。任一阶段失败会锁住后续步骤。\n"
+            "本版本不会查找 GameData/Nation/War 场景对象，不扫描地图，也不修改游戏状态。\n"
             "combatEfficiency 只显示为 CE 分值，不代表士兵人数；TroopManager 全局计数也不是国家兵力。\n"
             "若手动加载阶段崩溃，请禁用本版本并恢复 0.3.19 托管基线。\n",
             encoding="utf-8",

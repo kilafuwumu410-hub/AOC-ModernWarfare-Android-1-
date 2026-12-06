@@ -6,8 +6,8 @@ using UnityEngine;
 namespace AOC.ModernWarfare.HostProbe
 {
     /// <summary>
-    /// Stable managed host with an explicit, user-triggered read-only native diagnostic.
-    /// No native code is loaded during plugin Load, Awake, or Update.
+    /// Managed-only host. Native diagnostic is strictly one button press per stage.
+    /// No automatic startup, retries, game object search, or gameplay writes.
     /// </summary>
     public sealed class HostProbeBehaviour : MonoBehaviour
     {
@@ -15,12 +15,10 @@ namespace AOC.ModernWarfare.HostProbe
         private static int _pluginLoadThreadId;
         private static string _pluginDirectory = string.Empty;
         private bool _firstUpdateLogged;
-        private bool _safeModeMarkerLogged;
         private int _lastHeartbeatFrame = -1;
         private long _updateCount;
-        private bool _diagnosticAttempted;
-        private AocLiveDiagnosticSession? _liveSession;
-        private string _diagnosticUiStatus = "NATIVE_DIAGNOSTIC_OFF";
+        private AocStagedNativeDiagnostic? _diagnostic;
+        private string _lastError = string.Empty;
 
         private static Type? _guiType;
         private static MethodInfo? _guiBoxMethod;
@@ -40,8 +38,7 @@ namespace AOC.ModernWarfare.HostProbe
 
         private void Awake()
         {
-            _log?.LogInfo(
-                "[AOC-MW-0.3.21] UNITY_AWAKE thread=" +
+            _log?.LogInfo("[AOC-MW-0.3.22] UNITY_AWAKE thread=" +
                 Environment.CurrentManagedThreadId +
                 " plugin_load_thread=" + _pluginLoadThreadId +
                 " native_load=NOT_ATTEMPTED");
@@ -49,33 +46,20 @@ namespace AOC.ModernWarfare.HostProbe
 
         private void Update()
         {
-            int frame = Time.frameCount;
             _updateCount++;
-
+            int frame = Time.frameCount;
             if (!_firstUpdateLogged)
             {
                 _firstUpdateLogged = true;
-                _log?.LogInfo(
-                    "[AOC-MW-0.3.21] UNITY_UPDATE_FIRST thread=" +
-                    Environment.CurrentManagedThreadId +
-                    " plugin_load_thread=" + _pluginLoadThreadId +
-                    " frame=" + frame);
+                _log?.LogInfo("[AOC-MW-0.3.22] UNITY_UPDATE_FIRST thread=" +
+                    Environment.CurrentManagedThreadId + " plugin_load_thread=" +
+                    _pluginLoadThreadId + " frame=" + frame);
             }
-
-            if (!_safeModeMarkerLogged)
-            {
-                _safeModeMarkerLogged = true;
-                _log?.LogInfo(
-                    "[AOC-MW-0.3.21] NATIVE_MANUAL_ONLY auto_load=OFF " +
-                    "il2cpp_bridge=NOT_TOUCHED gameplay_writes=0");
-            }
-
             if (frame >= 600 && frame % 600 == 0 && frame != _lastHeartbeatFrame)
             {
                 _lastHeartbeatFrame = frame;
-                _log?.LogInfo(
-                    "[AOC-MW-0.3.21] UNITY_UPDATE_HEARTBEAT frame=" +
-                    frame + " updates=" + _updateCount);
+                _log?.LogInfo("[AOC-MW-0.3.22] UNITY_UPDATE_HEARTBEAT frame=" +
+                    frame + " updates=" + _updateCount + " native=MANUAL_STAGED");
             }
         }
 
@@ -88,56 +72,48 @@ namespace AOC.ModernWarfare.HostProbe
                     if (!_guiUnavailableLogged)
                     {
                         _guiUnavailableLogged = true;
-                        _log?.LogWarning("[AOC-MW-0.3.21] IMGUI_API_UNAVAILABLE");
+                        _log?.LogWarning("[AOC-MW-0.3.22] IMGUI_API_UNAVAILABLE");
                     }
                     return;
                 }
 
-                float width = Math.Max(280f, Math.Min(Screen.width - 24f, 600f));
+                float width = Math.Max(300f, Math.Min(Screen.width - 24f, 640f));
                 float left = 12f;
-                float top = 36f;
+                float top = 28f;
                 float inner = width - 24f;
+                AocStagedNativeDiagnostic? diag = _diagnostic;
 
-                InvokeGui(_guiBoxMethod!, new Rect(left, top, width, 310f),
-                    "AOC Modern Warfare 0.3.21 — MANUAL LIVE DIAGNOSTIC");
-
+                InvokeGui(_guiBoxMethod!, new Rect(left, top, width, 320f),
+                    "AOC Modern Warfare 0.3.22 — STAGED NATIVE DIAGNOSTIC");
                 InvokeGui(_guiLabelMethod!, new Rect(left + 12f, top + 27f, inner, 22f),
                     "Plugin: ACTIVE | Unity Update: " + (_firstUpdateLogged ? "OK" : "WAITING"));
                 InvokeGui(_guiLabelMethod!, new Rect(left + 12f, top + 50f, inner, 22f),
-                    "Native: " + _diagnosticUiStatus + " | Auto-load: OFF");
-                InvokeGui(_guiLabelMethod!, new Rect(left + 12f, top + 73f, inner, 22f),
-                    _liveSession?.Summary ?? "Game data: not connected");
-                InvokeGui(_guiLabelMethod!, new Rect(left + 12f, top + 96f, inner, 36f),
-                    Limit(_liveSession?.FrontlineSummary ?? "Frontline: waiting for read-only scan", 100));
-                InvokeGui(_guiLabelMethod!, new Rect(left + 12f, top + 132f, inner, 36f),
-                    Limit(_liveSession?.WarBorderSummary ?? "WarBorder: waiting", 120));
-                InvokeGui(_guiLabelMethod!, new Rect(left + 12f, top + 169f, inner, 42f),
-                    Limit(_liveSession?.PocketSummary ?? "Pocket check: waiting", 140));
-                InvokeGui(_guiLabelMethod!, new Rect(left + 12f, top + 212f, inner, 28f),
-                    Limit(_liveSession?.ErrorSummary ?? string.Empty, 100));
-                InvokeGui(_guiLabelMethod!, new Rect(left + 12f, top + 242f, inner, 20f),
+                    "Native auto-load: OFF | Game object reads: OFF");
+                InvokeGui(_guiLabelMethod!, new Rect(left + 12f, top + 74f, inner, 22f),
+                    "Completed stages: " + (diag?.CompletedStages ?? 0) + "/6");
+                InvokeGui(_guiLabelMethod!, new Rect(left + 12f, top + 98f, inner, 28f),
+                    "Status: " + (diag?.Status ?? "WAITING_FOR_MANUAL_STAGE_0"));
+                InvokeGui(_guiLabelMethod!, new Rect(left + 12f, top + 130f, inner, 56f),
+                    Limit(diag?.Details ?? "No native operation has run. Stage 0 only prepares a private cache copy.", 180));
+                InvokeGui(_guiLabelMethod!, new Rect(left + 12f, top + 190f, inner, 40f),
+                    Limit(_lastError, 150));
+                InvokeGui(_guiLabelMethod!, new Rect(left + 12f, top + 232f, inner, 22f),
                     "Frames: " + Time.frameCount + " | Updates: " + _updateCount);
+                InvokeGui(_guiLabelMethod!, new Rect(left + 12f, top + 254f, inner, 30f),
+                    "Tap once, wait, inspect result, then decide whether to continue.");
 
-                if (_liveSession == null && !_diagnosticAttempted)
+                if (diag == null || (!diag.Faulted && !diag.Complete))
                 {
-                    if (InvokeGuiButton(_guiButtonMethod!, new Rect(left + 12f, top + 267f, inner, 36f),
-                        "START READ-ONLY DIAGNOSTIC"))
-                        StartLiveDiagnostic();
-                }
-                else if (_liveSession != null && _liveSession.IsInitialized)
-                {
-                    float half = (inner - 8f) / 2f;
-                    if (InvokeGuiButton(_guiButtonMethod!, new Rect(left + 12f, top + 267f, half, 36f),
-                        "REFRESH GAME DATA"))
-                        CaptureLiveSnapshot(false);
-                    if (InvokeGuiButton(_guiButtonMethod!, new Rect(left + 20f + half, top + 267f, half, 36f),
-                        "SCAN MAP GRAPH"))
-                        CaptureLiveSnapshot(true);
+                    string action = diag?.NextAction ?? "RUN STAGE 0 — PREPARE PRIVATE CACHE";
+                    if (InvokeGuiButton(_guiButtonMethod!, new Rect(left + 12f, top + 284f, inner, 28f), action))
+                        RunNextStage();
                 }
                 else
                 {
-                    InvokeGui(_guiLabelMethod!, new Rect(left + 12f, top + 267f, inner, 36f),
-                        "Restart the game to retry after a failed native diagnostic.");
+                    string finalState = diag.Faulted
+                        ? "LOCKED — disable this build after recording the failed stage"
+                        : "DONE — no game data or objects were read";
+                    InvokeGui(_guiLabelMethod!, new Rect(left + 12f, top + 284f, inner, 28f), finalState);
                 }
             }
             catch (Exception ex)
@@ -145,53 +121,31 @@ namespace AOC.ModernWarfare.HostProbe
                 if (!_guiUnavailableLogged)
                 {
                     _guiUnavailableLogged = true;
-                    _log?.LogWarning("[AOC-MW-0.3.21] IMGUI_DRAW_FAILED " +
+                    _log?.LogWarning("[AOC-MW-0.3.22] IMGUI_DRAW_FAILED " +
                         ex.GetType().FullName + ": " + ex.Message);
                 }
             }
         }
 
-        private void StartLiveDiagnostic()
+        private void RunNextStage()
         {
-            // Set this before any native operation: failed attempts never auto-retry or loop.
-            _diagnosticAttempted = true;
-            _diagnosticUiStatus = "STARTING_MANUALLY";
-            _log?.LogWarning("[AOC-MW-0.3.21] MANUAL_NATIVE_DIAGNOSTIC_REQUESTED");
+            if (_diagnostic == null)
+                _diagnostic = new AocStagedNativeDiagnostic(_pluginDirectory);
             try
             {
-                _liveSession = new AocLiveDiagnosticSession(_pluginDirectory);
-                _liveSession.Start();
-                _diagnosticUiStatus = _liveSession.Status;
-                _log?.LogInfo("[AOC-MW-0.3.21] " + _liveSession.LastDiagnosticLine);
-                if (!string.IsNullOrEmpty(_liveSession.ErrorSummary))
-                    _log?.LogWarning("[AOC-MW-0.3.21] SNAPSHOT_ERRORS " + _liveSession.ErrorSummary);
+                int stage = _diagnostic.CompletedStages;
+                _log?.LogWarning("[AOC-MW-0.3.22] BEGIN_STAGE " + stage +
+                    " " + _diagnostic.NextAction);
+                _diagnostic.RunNextStage();
+                _log?.LogInfo("[AOC-MW-0.3.22] STAGE_PASSED completed=" +
+                    _diagnostic.CompletedStages + " status=" + _diagnostic.Status +
+                    " details=" + _diagnostic.Details);
+                _lastError = string.Empty;
             }
             catch (Exception ex)
             {
-                _diagnosticUiStatus = "START_FAILED";
-                _log?.LogError("[AOC-MW-0.3.21] MANUAL_DIAGNOSTIC_FAILED " +
-                    ex.GetType().FullName + ": " + ex.Message);
-                try { _liveSession?.Dispose(); } catch { }
-                _liveSession = null;
-            }
-        }
-
-        private void CaptureLiveSnapshot(bool includeTerritoryGraph)
-        {
-            if (_liveSession == null || !_liveSession.IsInitialized) return;
-            try
-            {
-                _liveSession.Capture(includeTerritoryGraph);
-                _diagnosticUiStatus = _liveSession.Status;
-                _log?.LogInfo("[AOC-MW-0.3.21] " + _liveSession.LastDiagnosticLine);
-                if (!string.IsNullOrEmpty(_liveSession.ErrorSummary))
-                    _log?.LogWarning("[AOC-MW-0.3.21] SNAPSHOT_ERRORS " + _liveSession.ErrorSummary);
-            }
-            catch (Exception ex)
-            {
-                _diagnosticUiStatus = "CAPTURE_FAILED";
-                _log?.LogError("[AOC-MW-0.3.21] SNAPSHOT_CAPTURE_FAILED " +
-                    ex.GetType().FullName + ": " + ex.Message);
+                _lastError = ex.GetType().FullName + ": " + ex.Message;
+                _log?.LogError("[AOC-MW-0.3.22] STAGE_FAILED_LOCKED " + _lastError);
             }
         }
 
@@ -200,18 +154,12 @@ namespace AOC.ModernWarfare.HostProbe
             if (_guiLookupAttempted)
                 return _guiType != null && _guiBoxMethod != null &&
                     _guiLabelMethod != null && _guiButtonMethod != null;
-
             _guiLookupAttempted = true;
             foreach (Assembly assembly in AppDomain.CurrentDomain.GetAssemblies())
             {
                 Type? candidate = assembly.GetType("UnityEngine.GUI", false);
-                if (candidate != null)
-                {
-                    _guiType = candidate;
-                    break;
-                }
+                if (candidate != null) { _guiType = candidate; break; }
             }
-
             if (_guiType == null)
             {
                 try
@@ -219,21 +167,13 @@ namespace AOC.ModernWarfare.HostProbe
                     Assembly assembly = Assembly.Load(new AssemblyName("UnityEngine.IMGUIModule"));
                     _guiType = assembly.GetType("UnityEngine.GUI", false);
                 }
-                catch
-                {
-                    _guiType = null;
-                }
+                catch { _guiType = null; }
             }
-
             if (_guiType == null) return false;
-
             Type[] signature = { typeof(Rect), typeof(string) };
-            _guiBoxMethod = _guiType.GetMethod(
-                "Box", BindingFlags.Public | BindingFlags.Static, null, signature, null);
-            _guiLabelMethod = _guiType.GetMethod(
-                "Label", BindingFlags.Public | BindingFlags.Static, null, signature, null);
-            _guiButtonMethod = _guiType.GetMethod(
-                "Button", BindingFlags.Public | BindingFlags.Static, null, signature, null);
+            _guiBoxMethod = _guiType.GetMethod("Box", BindingFlags.Public | BindingFlags.Static, null, signature, null);
+            _guiLabelMethod = _guiType.GetMethod("Label", BindingFlags.Public | BindingFlags.Static, null, signature, null);
+            _guiButtonMethod = _guiType.GetMethod("Button", BindingFlags.Public | BindingFlags.Static, null, signature, null);
             return _guiBoxMethod != null && _guiLabelMethod != null && _guiButtonMethod != null;
         }
 
@@ -256,15 +196,8 @@ namespace AOC.ModernWarfare.HostProbe
 
         private void OnDestroy()
         {
-            try { _liveSession?.Dispose(); }
-            catch (Exception ex)
-            {
-                _log?.LogWarning("[AOC-MW-0.3.21] RUNTIME_SHUTDOWN_FAILED " +
-                    ex.GetType().FullName + ": " + ex.Message);
-            }
-            _liveSession = null;
-            _log?.LogInfo(
-                "[AOC-MW-0.3.21] UNITY_COMPONENT_DESTROYED updates=" + _updateCount);
+            // Never dlclose a sidecar that may own an IL2CPP preflight handle.
+            _log?.LogInfo("[AOC-MW-0.3.22] UNITY_COMPONENT_DESTROYED updates=" + _updateCount);
         }
     }
 }

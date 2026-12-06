@@ -54,8 +54,10 @@ struct Api {
  ArrayLengthFn array_length{}; ArrayElementSizeFn array_element_size{}; ArrayHeaderSizeFn array_header_size{}; ObjectGetSizeFn object_get_size{}; FreeFn il2cpp_free{};
 };
 struct HandleRecord { std::uint32_t gc_handle{}; std::string expected_type; };
-void* g_library=nullptr; bool g_owns_library=false; Api g_api{}; bool g_ready=false; bool g_unity_main_thread_marked=false;
-pthread_t g_unity_main_thread{}; std::mutex g_mutex; std::unordered_map<std::uint64_t,HandleRecord> g_handles; std::atomic<std::uint64_t> g_next_token{1};
+void* g_library=nullptr; bool g_owns_library=false; Api g_api{}; bool g_ready=false;
+void* g_preflight_library=nullptr; bool g_preflight_owns_library=false; bool g_preflight_ok=false; Api g_preflight_api{};
+bool g_unity_main_thread_marked=false; pthread_t g_unity_main_thread{}; std::mutex g_mutex;
+std::unordered_map<std::uint64_t,HandleRecord> g_handles; std::atomic<std::uint64_t> g_next_token{1};
 enum Status:int { OK=0, ERR_NOT_INITIALIZED=10, ERR_DOMAIN_NOT_READY=11, ERR_THREAD_ATTACH=12, ERR_NOT_VM_THREAD=13,
  ERR_INVALID_ARGUMENT=20, ERR_NULL_OBJECT=21, ERR_TYPE_MISMATCH=22, ERR_HANDLE_NOT_FOUND=23, ERR_FIELD_NOT_FOUND=24,
  ERR_STATIC_FIELD=25, ERR_FIELD_TYPE=26, ERR_BUFFER_TOO_SMALL=27, ERR_COLLECTION_SHAPE=28, ERR_CAPACITY=29,
@@ -156,11 +158,29 @@ AOC_EXPORT int aoc_rt_abi_version_v1(){return 1;}
 #else
 #define AOC_BUILD_TARGET "host-test"
 #endif
-AOC_EXPORT const char* aoc_rt_build_id_v1(){return "AOCMW-0.3.21;abi=1;package=com.JoySparkGames.AgesofConflict;game=4.5.2;unity=6000.3.8f1;metadata=39;target=" AOC_BUILD_TARGET;}
+AOC_EXPORT const char* aoc_rt_build_id_v1(){return "AOCMW-0.3.22;abi=1;package=com.JoySparkGames.AgesofConflict;game=4.5.2;unity=6000.3.8f1;metadata=39;target=" AOC_BUILD_TARGET;}
+// Stage-safe native preflight: dlopen + dlsym only. It does NOT call any IL2CPP API.
+// The library handle and resolved function pointers are retained for the later Initialize stage.
+AOC_EXPORT int aoc_rt_preflight_il2cpp_v1(){
+ std::lock_guard<std::mutex> lock(g_mutex);
+ if(g_ready||g_preflight_ok)return OK;
+ void* lib=dlopen("libil2cpp.so",RTLD_NOW|RTLD_LOCAL);
+ if(!lib)return ERR_NATIVE_API_MISSING;
+ Api api{};
+ if(!resolve_all(lib,api)){dlclose(lib);return ERR_NATIVE_API_MISSING;}
+ g_preflight_library=lib;g_preflight_owns_library=true;g_preflight_api=api;g_preflight_ok=true;
+ return OK;
+}
 AOC_EXPORT int aoc_rt_initialize_v1(void* existing){
- std::lock_guard<std::mutex> lock(g_mutex);if(g_ready)return OK;void* lib=existing;bool owns=false;
- if(!lib){lib=dlopen("libil2cpp.so",RTLD_NOW|RTLD_LOCAL);owns=lib!=nullptr;}if(!lib)return ERR_NATIVE_API_MISSING;
- Api api{};if(!resolve_all(lib,api)){if(owns)dlclose(lib);return ERR_NATIVE_API_MISSING;}
+ std::lock_guard<std::mutex> lock(g_mutex);if(g_ready)return OK;
+ void* lib=existing;bool owns=false;
+ if(!lib&&g_preflight_ok){lib=g_preflight_library;owns=g_preflight_owns_library;}
+ if(!lib){lib=dlopen("libil2cpp.so",RTLD_NOW|RTLD_LOCAL);owns=lib!=nullptr;}
+ if(!lib)return ERR_NATIVE_API_MISSING;
+ Api api{};
+ if(g_preflight_ok&&lib==g_preflight_library)api=g_preflight_api;
+ else if(!resolve_all(lib,api)){if(owns)dlclose(lib);return ERR_NATIVE_API_MISSING;}
+ if(g_preflight_ok&&lib==g_preflight_library){g_preflight_library=nullptr;g_preflight_owns_library=false;g_preflight_ok=false;g_preflight_api=Api{};}
  g_library=lib;g_owns_library=owns;g_api=api;g_ready=true;return OK;
 }
 AOC_EXPORT int aoc_rt_mark_unity_main_thread_v1(){

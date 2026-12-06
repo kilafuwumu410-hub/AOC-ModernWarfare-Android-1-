@@ -59,7 +59,7 @@ namespace AOC.ModernWarfare
             int abi = Il2CppNativeBridge.GetAbiVersion();
             if (abi != 1) throw new NotSupportedException("Unsupported AOC native bridge ABI: " + abi + " (expected 1).");
             string buildId = Il2CppNativeBridge.GetBuildId();
-            const string prefix = "AOCMW-0.3.21;abi=1;package=com.JoySparkGames.AgesofConflict;game=4.5.2;unity=6000.3.8f1;metadata=39;target=";
+            const string prefix = "AOCMW-0.3.22;abi=1;package=com.JoySparkGames.AgesofConflict;game=4.5.2;unity=6000.3.8f1;metadata=39;target=";
             if (!buildId.StartsWith(prefix, StringComparison.Ordinal) || !buildId.EndsWith("arm64-v8a", StringComparison.Ordinal))
                 throw new NotSupportedException("Native sidecar identity does not match this AOC 4.5.2 ARM64 build: " + buildId);
             Ensure(Il2CppNativeBridge.Initialize(existingIl2CppLibraryHandle), "Initialize");
