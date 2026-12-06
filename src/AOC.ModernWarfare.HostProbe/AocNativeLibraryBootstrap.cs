@@ -1,13 +1,18 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Runtime.InteropServices;
 using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using AOC.ModernWarfare;
 using UnityEngine;
+
 namespace AOC.ModernWarfare.HostProbe
 {
+    /// <summary>
+    /// Native bootstrap primitives split into independently callable stages.
+    /// No method in this class is called from plugin Load / Awake / Update.
+    /// </summary>
     internal static class AocNativeLibraryBootstrap
     {
         private const string RuntimeLibraryName = "aoc_readonly_runtime";
@@ -15,43 +20,33 @@ namespace AOC.ModernWarfare.HostProbe
         private const string Il2CppLibraryName = "libil2cpp.so";
         private static readonly object Gate = new object();
         private static readonly Dictionary<string, IntPtr> Handles = new Dictionary<string, IntPtr>(StringComparer.Ordinal);
-        private static string _pluginDirectory = string.Empty, _stagedRuntimePath = string.Empty;
+        private static string _pluginDirectory = string.Empty;
+        private static string _stagedRuntimePath = string.Empty;
         private static bool _configured;
 
         public static string StagedRuntimePath => _stagedRuntimePath;
 
-        public static void Configure(string pluginDirectory)
+        // Stage 0: only inspect the plugin folder and packaged sidecar metadata.
+        // No Unity API, hashing, file writes, NativeLibrary API or resolver registration.
+        public static string ValidatePackagedSidecar(string pluginDirectory)
         {
-            if (string.IsNullOrWhiteSpace(pluginDirectory)) throw new ArgumentException("Plugin directory is required.", nameof(pluginDirectory));
+            if (string.IsNullOrWhiteSpace(pluginDirectory))
+                throw new ArgumentException("Plugin directory is required.", nameof(pluginDirectory));
             string fullPath = Path.GetFullPath(pluginDirectory);
-            if (!Directory.Exists(fullPath)) throw new DirectoryNotFoundException("Plugin directory does not exist: " + fullPath);
-            lock (Gate)
-            {
-                if (_configured)
-                {
-                    if (!string.Equals(_pluginDirectory, fullPath, StringComparison.Ordinal)) throw new InvalidOperationException("Native library resolver was already configured for a different plugin directory.");
-                    return;
-                }
-                _pluginDirectory = fullPath;
-                string source = Path.Combine(_pluginDirectory, RuntimeFileName);
-                if (!File.Exists(source)) throw new DllNotFoundException("Missing Android sidecar library: " + source);
-                string privateCache = ResolveAppPrivateCodeCacheDirectory();
-                _stagedRuntimePath = StagePrivateCopy(source, privateCache);
-                NativeLibrary.SetDllImportResolver(typeof(Il2CppReadOnlyRuntime).Assembly, Resolve);
-                _configured = true;
-            }
+            if (!Directory.Exists(fullPath))
+                throw new DirectoryNotFoundException("Plugin directory does not exist: " + fullPath);
+            string source = Path.Combine(fullPath, RuntimeFileName);
+            var info = new FileInfo(source);
+            if (!info.Exists)
+                throw new DllNotFoundException("Missing Android sidecar library: " + source);
+            if (info.Length < 4096)
+                throw new InvalidDataException("Packaged sidecar is unexpectedly small: " + info.Length);
+            return source;
         }
 
-        public static IntPtr AcquireIl2CppHandle()
+        // Stage 1: query Unity's private cache path only. No directory or file operation.
+        public static string ResolvePrivateCachePath()
         {
-            lock (Gate) { EnsureConfigured(); return LoadAndRetain(Il2CppLibraryName, Il2CppLibraryName); }
-        }
-
-        private static string ResolveAppPrivateCodeCacheDirectory()
-        {
-            // Unity 6 exposes this directly from CoreModule. On Android it resolves to
-            // the application's internal cache directory (Context.getCacheDir()).
-            // This avoids the generic JNI reflection path that failed on-device.
             string cachePath = Application.temporaryCachePath;
             if (string.IsNullOrWhiteSpace(cachePath))
                 throw new PlatformNotSupportedException("Unity Application.temporaryCachePath returned an empty path.");
@@ -65,19 +60,73 @@ namespace AOC.ModernWarfare.HostProbe
                 throw new IOException("Unity temporaryCachePath does not match target game package: " + normalized);
             if (IsSharedStoragePath(normalized))
                 throw new IOException("Refusing to stage native code in shared storage: " + normalized);
-
-            Directory.CreateDirectory(fullPath);
-            string probe = Path.Combine(fullPath, ".aocmw_cache_write_test");
-            try
-            {
-                File.WriteAllText(probe, "AOCMW");
-                File.Delete(probe);
-            }
-            catch (Exception ex)
-            {
-                throw new IOException("Unity internal cache directory is not writable: " + normalized, ex);
-            }
             return fullPath;
+        }
+
+        // Stage 2: private managed file operations only. Does not call Unity or NativeLibrary.
+        public static string CopySidecarToPrivateCache(string source, string privateCache)
+        {
+            if (string.IsNullOrWhiteSpace(source) || !File.Exists(source))
+                throw new FileNotFoundException("Packaged ARM64 sidecar is missing.", source);
+            if (string.IsNullOrWhiteSpace(privateCache))
+                throw new ArgumentException("Private cache path is required.", nameof(privateCache));
+            string normalized = Path.GetFullPath(privateCache).Replace('\\', '/');
+            if (!normalized.StartsWith("/data/", StringComparison.Ordinal) || IsSharedStoragePath(normalized))
+                throw new IOException("Sidecar destination is not private application storage: " + normalized);
+
+            string directory = Path.Combine(privateCache, "AOCModernWarfare", "native");
+            Directory.CreateDirectory(directory);
+            string destination = Path.Combine(directory, RuntimeFileName);
+            string temporary = destination + ".new";
+            string sourceHash = ComputeSha256(source);
+            if (File.Exists(destination) &&
+                string.Equals(sourceHash, ComputeSha256(destination), StringComparison.OrdinalIgnoreCase))
+                return destination;
+
+            if (File.Exists(temporary)) File.Delete(temporary);
+            File.Copy(source, temporary, true);
+            if (File.Exists(destination)) File.Delete(destination);
+            File.Move(temporary, destination);
+            string finalHash = ComputeSha256(destination);
+            if (!string.Equals(sourceHash, finalHash, StringComparison.OrdinalIgnoreCase))
+                throw new IOException("Private sidecar staging hash mismatch.");
+            return destination;
+        }
+
+        // Stage 3: register the resolver. No native library is loaded by this method.
+        public static void RegisterResolver(string pluginDirectory, string stagedRuntimePath)
+        {
+            if (string.IsNullOrWhiteSpace(pluginDirectory) || string.IsNullOrWhiteSpace(stagedRuntimePath))
+                throw new ArgumentException("Plugin and staged sidecar paths are required.");
+            string fullPlugin = Path.GetFullPath(pluginDirectory);
+            string fullSidecar = Path.GetFullPath(stagedRuntimePath);
+            if (!File.Exists(fullSidecar))
+                throw new FileNotFoundException("Private sidecar copy is missing.", fullSidecar);
+
+            lock (Gate)
+            {
+                if (_configured)
+                {
+                    if (!string.Equals(_pluginDirectory, fullPlugin, StringComparison.Ordinal) ||
+                        !string.Equals(_stagedRuntimePath, fullSidecar, StringComparison.Ordinal))
+                        throw new InvalidOperationException("Native resolver was already registered with different paths.");
+                    return;
+                }
+
+                _pluginDirectory = fullPlugin;
+                _stagedRuntimePath = fullSidecar;
+                NativeLibrary.SetDllImportResolver(typeof(Il2CppReadOnlyRuntime).Assembly, Resolve);
+                _configured = true;
+            }
+        }
+
+        public static IntPtr AcquireIl2CppHandle()
+        {
+            lock (Gate)
+            {
+                EnsureConfigured();
+                return LoadAndRetain(Il2CppLibraryName, Il2CppLibraryName);
+            }
         }
 
         private static bool IsSharedStoragePath(string path)
@@ -88,33 +137,11 @@ namespace AOC.ModernWarfare.HostProbe
                 full.StartsWith("/mnt/media_rw/", StringComparison.Ordinal);
         }
 
-        private static string StagePrivateCopy(string source, string privateCache)
+        private static string ComputeSha256(string path)
         {
-            string directory = Path.Combine(privateCache, "AOCModernWarfare", "native");
-            Directory.CreateDirectory(directory);
-            string destination = Path.Combine(directory, RuntimeFileName), temporary = destination + ".new";
-            string sourceHash;
             using (SHA256 sha = SHA256.Create())
-            using (FileStream stream = File.OpenRead(source))
-                sourceHash = BitConverter.ToString(sha.ComputeHash(stream)).Replace("-", string.Empty);
-            if (File.Exists(destination))
-            {
-                string currentHash;
-                using (SHA256 sha = SHA256.Create())
-                using (FileStream stream = File.OpenRead(destination))
-                    currentHash = BitConverter.ToString(sha.ComputeHash(stream)).Replace("-", string.Empty);
-                if (string.Equals(sourceHash, currentHash, StringComparison.OrdinalIgnoreCase)) return destination;
-            }
-            if (File.Exists(temporary)) File.Delete(temporary);
-            File.Copy(source, temporary, true);
-            File.Move(temporary, destination, true);
-            string finalHash;
-            using (SHA256 sha = SHA256.Create())
-            using (FileStream stream = File.OpenRead(destination))
-                finalHash = BitConverter.ToString(sha.ComputeHash(stream)).Replace("-", string.Empty);
-            if (!string.Equals(sourceHash, finalHash, StringComparison.OrdinalIgnoreCase))
-                throw new IOException("Private sidecar staging hash mismatch; source=" + sourceHash + " staged=" + finalHash);
-            return destination;
+            using (FileStream stream = File.OpenRead(path))
+                return BitConverter.ToString(sha.ComputeHash(stream)).Replace("-", string.Empty);
         }
 
         private static IntPtr Resolve(string libraryName, Assembly assembly, DllImportSearchPath? searchPath)
@@ -132,23 +159,28 @@ namespace AOC.ModernWarfare.HostProbe
 
         private static IntPtr LoadAndRetain(string key, string pathOrName)
         {
-            if (Handles.TryGetValue(key, out IntPtr current) && current != IntPtr.Zero) return current;
+            if (Handles.TryGetValue(key, out IntPtr current) && current != IntPtr.Zero)
+                return current;
             try
             {
                 IntPtr loaded = NativeLibrary.Load(pathOrName);
-                if (loaded == IntPtr.Zero) throw new DllNotFoundException("NativeLibrary.Load returned a null handle for " + pathOrName);
+                if (loaded == IntPtr.Zero)
+                    throw new DllNotFoundException("NativeLibrary.Load returned a null handle for " + pathOrName);
                 Handles[key] = loaded;
                 return loaded;
             }
             catch (Exception ex)
             {
-                throw new DllNotFoundException("Unable to load native library '" + pathOrName + "'. The file may be missing, inaccessible, wrong-ABI, or have an unresolved DT_NEEDED dependency. Original error: " + ex.GetType().FullName + ": " + ex.Message, ex);
+                throw new DllNotFoundException(
+                    "Unable to load native library '" + pathOrName +
+                    "'. Original error: " + ex.GetType().FullName + ": " + ex.Message, ex);
             }
         }
 
         private static void EnsureConfigured()
         {
-            if (!_configured) throw new InvalidOperationException("Configure the AOC native library resolver before initializing the runtime.");
+            if (!_configured)
+                throw new InvalidOperationException("Register the AOC native resolver before initializing the runtime.");
         }
     }
 }
