@@ -119,7 +119,7 @@ checks["0.3.22 packager includes HostProbe, Core and native library"] = all(x in
 checks["0.3.24 packager sets cache-stage-isolation version"] = "0.3.24-cache-stage-isolation" in packer
 checks["CI builds pinned Android ARM64 sidecar"] = "android-native-build:" in workflow and "ANDROID_ABI=arm64-v8a" in workflow and "aoc_readonly_runtime" in workflow
 checks["CI packages 0.3.24 HostProbe and Core artifacts"] = "aoc-modern-warfare-0.3.24-hostprobe-candidate" in workflow and "AOC.ModernWarfare.Core.dll" in workflow
-checks["CI creates 0.3.24 cache-stage-isolation package"] = "AOC_ModernWarfare_0.3.24_CacheStageIsolation_Modpack.zip" in workflow
+checks["CI creates 0.3.24 cache-stage-isolation package"] = "AOC_ModernWarfare_0.3.24_AndroidPrivateCache_Modpack.zip" in workflow
 checks["CI waits for managed and native candidate builds"] = "needs: [hostprobe-candidate-build, android-native-build]" in workflow
 
 failed = [name for name, ok in checks.items() if not ok]
