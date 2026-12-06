@@ -58,7 +58,7 @@ namespace AOC.ModernWarfare.HostProbe
             foreach (string candidate in candidates)
             {
                 string fullPath = Path.GetFullPath(candidate);
-                string normalized = fullPath.Replace('\\\\', '/');
+                string normalized = fullPath.Replace('\\', '/');
                 if (!normalized.StartsWith("/data/", StringComparison.Ordinal) ||
                     IsSharedStoragePath(normalized))
                 {
