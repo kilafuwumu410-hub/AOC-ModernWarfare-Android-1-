@@ -66,8 +66,8 @@ def main() -> int:
             "AOC Modern Warfare 0.3.24 分阶段原生诊断候选版\n"
             "目标：Ages of Conflict 4.5.2 / Unity 6000.3.8f1 / Android ARM64。\n"
             "重要：插件启动时不加载原生库。诊断按九个阶段分开执行，每次点击只推进一个阶段。\n"
-            "阶段依次为：检查插件目录、读取 Unity 私有缓存路径、复制 sidecar、注册 resolver、加载 sidecar、检查 ABI、预检 libil2cpp 符号、初始化只读桥、检查线程。\n"
-            "第 0 阶段只做托管文件存在性和文件大小检查，不调用 Unity API、NativeLibrary 或 resolver。任一阶段失败会锁住后续步骤。\n"
+            "阶段依次为：检查插件目录、解析 Android 游戏包私有缓存目录、复制 sidecar、注册 resolver、加载 sidecar、检查 ABI、预检 libil2cpp 符号、初始化只读桥、检查线程。\n"
+            "第 0 阶段只做托管文件存在性和文件大小检查。第 1 阶段只检查目标游戏包的 Android 私有缓存目录，不调用 Unity Application、Java/JNI 或 NativeLibrary，不创建/写入文件。任一阶段失败会锁住后续步骤。\n"
             "本版本不会查找 GameData/Nation/War 场景对象，不扫描地图，也不修改游戏状态。\n"
             "combatEfficiency 只显示为 CE 分值，不代表士兵人数；TroopManager 全局计数也不是国家兵力。\n"
             "若手动加载阶段崩溃，请禁用本版本并恢复 0.3.19 托管基线。\n",
