@@ -54,8 +54,10 @@ struct Api {
  ArrayLengthFn array_length{}; ArrayElementSizeFn array_element_size{}; ArrayHeaderSizeFn array_header_size{}; ObjectGetSizeFn object_get_size{}; FreeFn il2cpp_free{};
 };
 struct HandleRecord { std::uint32_t gc_handle{}; std::string expected_type; };
-void* g_library=nullptr; bool g_owns_library=false; Api g_api{}; bool g_ready=false; bool g_unity_main_thread_marked=false;
-pthread_t g_unity_main_thread{}; std::mutex g_mutex; std::unordered_map<std::uint64_t,HandleRecord> g_handles; std::atomic<std::uint64_t> g_next_token{1};
+void* g_library=nullptr; bool g_owns_library=false; Api g_api{}; bool g_ready=false;
+void* g_preflight_library=nullptr; bool g_preflight_owns_library=false; bool g_preflight_ok=false; Api g_preflight_api{};
+bool g_unity_main_thread_marked=false; pthread_t g_unity_main_thread{}; std::mutex g_mutex;
+std::unordered_map<std::uint64_t,HandleRecord> g_handles; std::atomic<std::uint64_t> g_next_token{1};
 enum Status:int { OK=0, ERR_NOT_INITIALIZED=10, ERR_DOMAIN_NOT_READY=11, ERR_THREAD_ATTACH=12, ERR_NOT_VM_THREAD=13,
  ERR_INVALID_ARGUMENT=20, ERR_NULL_OBJECT=21, ERR_TYPE_MISMATCH=22, ERR_HANDLE_NOT_FOUND=23, ERR_FIELD_NOT_FOUND=24,
  ERR_STATIC_FIELD=25, ERR_FIELD_TYPE=26, ERR_BUFFER_TOO_SMALL=27, ERR_COLLECTION_SHAPE=28, ERR_CAPACITY=29,
@@ -135,7 +137,7 @@ std::string utf16_to_utf8(const char16_t* data,std::size_t len){
  std::string out;out.reserve(len*2);
  for(std::size_t i=0;i<len;++i){std::uint32_t cp=data[i];if(cp>=0xD800u&&cp<=0xDBFFu&&i+1<len){std::uint32_t lo=data[i+1];if(lo>=0xDC00u&&lo<=0xDFFFu){cp=0x10000u+((cp-0xD800u)<<10u)+(lo-0xDC00u);++i;}}
   if(cp<=0x7Fu)out.push_back(static_cast<char>(cp));
-  else if(cp<=0x7FFu){out.push_back(static_cast<char>(0xC0u|(cp>>6u)));out.push_back(static_cast<char>(0x80u|(cp&0x3Fu)));}
+  else if(cp<=0x7FFu){out.push_back(static_cast<char>(0xC0u|(cp>>6u)));out.push_back(static_cast<char>(0x80u|(cp&0x3Fu));}
   else if(cp<=0xFFFFu){out.push_back(static_cast<char>(0xE0u|(cp>>12u)));out.push_back(static_cast<char>(0x80u|((cp>>6u)&0x3Fu)));out.push_back(static_cast<char>(0x80u|(cp&0x3Fu)));}
   else{out.push_back(static_cast<char>(0xF0u|(cp>>18u)));out.push_back(static_cast<char>(0x80u|((cp>>12u)&0x3Fu)));out.push_back(static_cast<char>(0x80u|((cp>>6u)&0x3Fu)));out.push_back(static_cast<char>(0x80u|(cp&0x3Fu)));}}
  return out;
@@ -156,12 +158,47 @@ AOC_EXPORT int aoc_rt_abi_version_v1(){return 1;}
 #else
 #define AOC_BUILD_TARGET "host-test"
 #endif
-AOC_EXPORT const char* aoc_rt_build_id_v1(){return "AOCMW-0.3.21;abi=1;package=com.JoySparkGames.AgesofConflict;game=4.5.2;unity=6000.3.8f1;metadata=39;target=" AOC_BUILD_TARGET;}
+AOC_EXPORT const char* aoc_rt_build_id_v1(){return "AOCMW-0.3.22;abi=1;package=com.JoySparkGames.AgesofConflict;game=4.5.2;unity=6000.3.8f1;metadata=39;target=" AOC_BUILD_TARGET;}
+// Stage-safe native preflight: dlopen + dlsym only. It does NOT call any IL2CPP API.
+// The library handle and resolved function pointers are retained for the later Initialize stage.
+AOC_EXPORT int aoc_rt_preflight_il2cpp_v1(){
+ std::lock_guard<std::mutex> lock(g_mutex);
+ if(g_ready||g_preflight_ok)return OK;
+ void* lib=dlopen("libil2cpp.so",RTLD_NOW|RTLD_LOCAL);
+ if(!lib)return ERR_NATIVE_API_MISSING;
+ Api api{};
+ if(!resolve_all(lib,api)){dlclose(lib);return ERR_NATIVE_API_MISSING;}
+ g_preflight_library=lib;g_preflight_owns_library=true;g_preflight_api=api;g_preflight_ok=true;
+ return OK;
+}
 AOC_EXPORT int aoc_rt_initialize_v1(void* existing){
- std::lock_guard<std::mutex> lock(g_mutex);if(g_ready)return OK;void* lib=existing;bool owns=false;
- if(!lib){lib=dlopen("libil2cpp.so",RTLD_NOW|RTLD_LOCAL);owns=lib!=nullptr;}if(!lib)return ERR_NATIVE_API_MISSING;
- Api api{};if(!resolve_all(lib,api)){if(owns)dlclose(lib);return ERR_NATIVE_API_MISSING;}
+ std::lock_guard<std::mutex> lock(g_mutex);if(g_ready)return OK;
+ void* lib=existing;bool owns=false;
+ if(!lib&&g_preflight_ok){lib=g_preflight_library;owns=g_preflight_owns_library;}
+ if(!lib){lib=dlopen("libil2cpp.so",RTLD_NOW|RTLD_LOCAL);owns=lib!=nullptr;}
+ if(!lib)return ERR_NATIVE_API_MISSING;
+ Api api{};
+ if(g_preflight_ok&&lib==g_preflight_library)api=g_preflight_api;
+ else if(!resolve_all(lib,api)){if(owns)dlclose(lib);return ERR_NATIVE_API_MISSING;}
+ if(g_preflight_ok&&lib==g_preflight_library){g_preflight_library=nullptr;g_preflight_owns_library=false;g_preflight_ok=false;g_preflight_api=Api{};}
  g_library=lib;g_owns_library=owns;g_api=api;g_ready=true;return OK;
+}
+AOC_EXPORT int aoc_rt_mark_unity_main_thread_v1(){
+ std::lock_guard<std::mutex> lock(g_mutex);ThreadScope thread;if(!thread)return thread.status;
+ if(!g_api.is_vm_thread(thread.thread))return ERR_NOT_VM_THREAD;g_unity_main_thread=pthread_self();g_unity_main_thread_marked=true;return OK;
+}
+AOC_EXPORT int aoc_rt_shutdown_v1(){
+ std::lock_guard<std::mutex> lock(g_mutex);if(!g_ready)return OK;
+ {ThreadScope thread;if(!thread)return thread.status;for(const auto& item:g_handles)if(item.second.gc_handle)g_api.gchandle_free(item.second.gc_handle);g_handles.clear();}
+ g_ready=false;g_unity_main_thread_marked=false;g_api=Api{};if(g_owns_library&&g_library)dlclose(g_library);g_library=nullptr;g_owns_library=false;return OK;
+}
+AOC_EXPORT int aoc_rt_capture_object_v1(void* object,const char* expected,std::uint64_t* token_out){
+ if(!object||!expected||!token_out)return ERR_INVALID_ARGUMENT;std::lock_guard<std::mutex> lock(g_mutex);
+ int main_status=require_unity_main_thread();if(main_status!=OK)return main_status;ThreadScope thread;if(!thread)return thread.status;
+ std::uint32_t gc=g_api.gchandle_new(object,false);if(!gc)return ERR_INTERNAL;Object* stable=g_api.gchandle_get_target(gc);
+ if(!stable||!object_matches(stable,expected)){g_api.gchandle_free(gc);return ERR_TYPE_MISMATCH;}
+ std::uint64_t token=g_next_token.fetch_add(1);if(token==0){g_api.gchandle_free(gc);return ERR_INTERNAL;}
+ g_handles.emplace(token,HandleRecord{gc,expected});*token_out=token;return OK;
 }
 AOC_EXPORT int aoc_rt_mark_unity_main_thread_v1(){
  std::lock_guard<std::mutex> lock(g_mutex);ThreadScope thread;if(!thread)return thread.status;
