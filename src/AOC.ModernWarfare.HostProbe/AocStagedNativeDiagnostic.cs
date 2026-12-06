@@ -6,17 +6,16 @@ using AOC.ModernWarfare;
 namespace AOC.ModernWarfare.HostProbe
 {
     /// <summary>
-    /// One-click-per-stage diagnostic. No game objects are searched or read in this version.
-    /// A stage failure permanently blocks subsequent stages for this process.
+    /// Nine isolated gates. Stage 0 is managed file metadata only; each later API family
+    /// is deliberately separated to identify the exact operation that exits the process.
+    /// No game objects or gameplay data are accessed.
     /// </summary>
     internal sealed class AocStagedNativeDiagnostic
     {
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
         private delegate int AbiVersionDelegate();
-
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
         private delegate IntPtr BuildIdDelegate();
-
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
         private delegate int PreflightDelegate();
 
@@ -26,26 +25,33 @@ namespace AOC.ModernWarfare.HostProbe
         private PreflightDelegate? _preflight;
         private Il2CppReadOnlyRuntime? _runtime;
         private readonly string _pluginDirectory;
+        private string _sourceSidecarPath = string.Empty;
+        private string _privateCachePath = string.Empty;
+        private string _stagedSidecarPath = string.Empty;
         private bool _faulted;
-
-        public int CompletedStages { get; private set; }
-        public bool Faulted => _faulted;
-        public bool Complete => CompletedStages >= 6 && !_faulted;
-        public string Status { get; private set; } = "STAGED_DIAGNOSTIC_READY";
-        public string Details { get; private set; } = "No native stage has run.";
-        public string NextAction => _faulted ? "LOCKED — restart and review last stage" :
-            Complete ? "Diagnostic gates complete; no game objects were read." :
-            "RUN STAGE " + CompletedStages + " — " + StageNames[CompletedStages];
 
         private static readonly string[] StageNames =
         {
-            "PREPARE PRIVATE CACHE",
+            "CHECK PLUGIN FOLDER ONLY",
+            "READ UNITY PRIVATE CACHE PATH",
+            "COPY SIDECAR TO PRIVATE CACHE",
+            "REGISTER DLL RESOLVER",
             "LOAD SIDECAR ONLY",
             "CHECK ABI AND BUILD ID",
             "PREFLIGHT libil2cpp SYMBOLS",
             "INITIALIZE READ-ONLY BRIDGE",
             "CHECK UNITY / IL2CPP THREAD"
         };
+
+        public int CompletedStages { get; private set; }
+        public int TotalStages => StageNames.Length;
+        public bool Faulted => _faulted;
+        public bool Complete => CompletedStages >= StageNames.Length && !_faulted;
+        public string Status { get; private set; } = "STAGED_DIAGNOSTIC_READY";
+        public string Details { get; private set; } = "No diagnostic stage has run.";
+        public string NextAction => _faulted ? "LOCKED — disable this build if the game is unstable" :
+            Complete ? "All gates passed; no game objects were read." :
+            "RUN STAGE " + CompletedStages + " — " + StageNames[CompletedStages];
 
         public AocStagedNativeDiagnostic(string pluginDirectory)
         {
@@ -62,16 +68,21 @@ namespace AOC.ModernWarfare.HostProbe
             {
                 switch (stage)
                 {
-                    case 0: PreparePrivateCache(); break;
-                    case 1: LoadSidecarOnly(); break;
-                    case 2: CheckAbiAndBuildId(); break;
-                    case 3: PreflightIl2CppSymbols(); break;
-                    case 4: InitializeReadOnlyBridge(); break;
-                    case 5: CheckUnityIl2CppThread(); break;
+                    case 0: ValidatePluginFolderOnly(); break;
+                    case 1: ReadUnityPrivateCachePathOnly(); break;
+                    case 2: CopySidecarOnly(); break;
+                    case 3: RegisterResolverOnly(); break;
+                    case 4: LoadSidecarOnly(); break;
+                    case 5: CheckAbiAndBuildId(); break;
+                    case 6: PreflightIl2CppSymbols(); break;
+                    case 7: InitializeReadOnlyBridge(); break;
+                    case 8: CheckUnityIl2CppThread(); break;
                     default: throw new InvalidOperationException("Unknown diagnostic stage.");
                 }
                 CompletedStages++;
-                Status = CompletedStages == 6 ? "ALL_STAGED_GATES_PASSED" : "STAGE_" + stage + "_PASSED";
+                Status = CompletedStages == StageNames.Length
+                    ? "ALL_STAGED_GATES_PASSED"
+                    : "STAGE_" + stage + "_PASSED";
             }
             catch (Exception ex)
             {
@@ -82,28 +93,47 @@ namespace AOC.ModernWarfare.HostProbe
             }
         }
 
-        private void PreparePrivateCache()
+        private void ValidatePluginFolderOnly()
         {
-            AocNativeLibraryBootstrap.Configure(_pluginDirectory);
-            string staged = AocNativeLibraryBootstrap.StagedRuntimePath;
-            if (string.IsNullOrWhiteSpace(staged) || !File.Exists(staged))
-                throw new FileNotFoundException("Private cached sidecar was not created.", staged);
-            var info = new FileInfo(staged);
-            if (info.Length < 4096)
-                throw new InvalidDataException("Cached sidecar size is unexpectedly small: " + info.Length);
-            string normalized = Path.GetFullPath(staged).Replace('\\', '/');
-            if (!normalized.StartsWith("/data/", StringComparison.Ordinal))
-                throw new IOException("Sidecar is not in private application storage: " + normalized);
-            Details = "Private sidecar staged; bytes=" + info.Length + "; path=" + normalized;
+            _sourceSidecarPath = AocNativeLibraryBootstrap.ValidatePackagedSidecar(_pluginDirectory);
+            var info = new FileInfo(_sourceSidecarPath);
+            Details = "Plugin directory and packaged ARM64 sidecar verified; bytes=" +
+                info.Length + ". No Unity/native API or file write was used.";
+        }
+
+        private void ReadUnityPrivateCachePathOnly()
+        {
+            if (string.IsNullOrEmpty(_sourceSidecarPath))
+                throw new InvalidOperationException("Stage 0 has not passed.");
+            _privateCachePath = AocNativeLibraryBootstrap.ResolvePrivateCachePath();
+            Details = "Unity private cache path read and validated: " + _privateCachePath +
+                ". No directory/file was created or modified.";
+        }
+
+        private void CopySidecarOnly()
+        {
+            if (string.IsNullOrEmpty(_sourceSidecarPath) || string.IsNullOrEmpty(_privateCachePath))
+                throw new InvalidOperationException("Stages 0 and 1 must pass first.");
+            _stagedSidecarPath = AocNativeLibraryBootstrap.CopySidecarToPrivateCache(
+                _sourceSidecarPath, _privateCachePath);
+            var info = new FileInfo(_stagedSidecarPath);
+            Details = "Sidecar copied and SHA-256 verified; bytes=" + info.Length +
+                "; path=" + _stagedSidecarPath;
+        }
+
+        private void RegisterResolverOnly()
+        {
+            if (string.IsNullOrEmpty(_stagedSidecarPath))
+                throw new InvalidOperationException("Stage 2 has not passed.");
+            AocNativeLibraryBootstrap.RegisterResolver(_pluginDirectory, _stagedSidecarPath);
+            Details = "Core assembly DllImport resolver registered. No native library was loaded.";
         }
 
         private void LoadSidecarOnly()
         {
-            string path = AocNativeLibraryBootstrap.StagedRuntimePath;
-            if (string.IsNullOrWhiteSpace(path))
-                throw new InvalidOperationException("Run stage 0 first.");
-            // Keep this explicit handle alive for the process. No IL2CPP API is called here.
-            _sidecarHandle = NativeLibrary.Load(path);
+            if (string.IsNullOrEmpty(_stagedSidecarPath))
+                throw new InvalidOperationException("Stage 2 has not passed.");
+            _sidecarHandle = NativeLibrary.Load(_stagedSidecarPath);
             if (_sidecarHandle == IntPtr.Zero)
                 throw new DllNotFoundException("NativeLibrary.Load returned a null handle.");
             Details = "Sidecar loaded without calling any exported function.";
@@ -120,7 +150,7 @@ namespace AOC.ModernWarfare.HostProbe
             IntPtr buildPtrValue = _getBuildId();
             string buildId = buildPtrValue == IntPtr.Zero ? "unknown" :
                 (Marshal.PtrToStringAnsi(buildPtrValue) ?? "unknown");
-            const string prefix = "AOCMW-0.3.22;abi=1;package=com.JoySparkGames.AgesofConflict;game=4.5.2;unity=6000.3.8f1;metadata=39;target=";
+            const string prefix = "AOCMW-0.3.23;abi=1;package=com.JoySparkGames.AgesofConflict;game=4.5.2;unity=6000.3.8f1;metadata=39;target=";
             if (abi != 1) throw new NotSupportedException("Unexpected sidecar ABI: " + abi);
             if (!buildId.StartsWith(prefix, StringComparison.Ordinal) ||
                 !buildId.EndsWith("arm64-v8a", StringComparison.Ordinal))
@@ -141,18 +171,16 @@ namespace AOC.ModernWarfare.HostProbe
 
         private void InitializeReadOnlyBridge()
         {
-            // Native initialization now reuses the retained preflight handle and function table.
-            // This stage only installs the resolved API table; it does not search the scene.
             _runtime = new Il2CppReadOnlyRuntime();
             _runtime.Initialize(IntPtr.Zero);
-            Details = "Read-only bridge initialized from the preflight function table. No game object access performed.";
+            Details = "Read-only bridge initialized from preflight function table. No scene or game object access performed.";
         }
 
         private void CheckUnityIl2CppThread()
         {
             if (_runtime == null) throw new InvalidOperationException("Bridge initialization has not passed.");
             _runtime.MarkCurrentThreadAsUnityMainThread();
-            Details = "Current Unity callback thread passed the IL2CPP VM-thread check.";
+            Details = "Current Unity callback thread passed IL2CPP VM-thread check.";
         }
     }
 }
