@@ -18,6 +18,8 @@ namespace AOC.ModernWarfare.HostProbe
         private static string _pluginDirectory = string.Empty, _stagedRuntimePath = string.Empty;
         private static bool _configured;
 
+        public static string StagedRuntimePath => _stagedRuntimePath;
+
         public static void Configure(string pluginDirectory)
         {
             if (string.IsNullOrWhiteSpace(pluginDirectory)) throw new ArgumentException("Plugin directory is required.", nameof(pluginDirectory));
