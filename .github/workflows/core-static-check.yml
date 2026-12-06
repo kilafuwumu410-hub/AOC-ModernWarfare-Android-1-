@@ -96,7 +96,7 @@ jobs:
         run: dotnet build src/AOC.ModernWarfare.HostProbe/AOC.ModernWarfare.HostProbe.csproj --configuration Release
       - uses: actions/upload-artifact@v4
         with:
-          name: aoc-modern-warfare-0.3.23-hostprobe-candidate
+          name: aoc-modern-warfare-0.3.24-hostprobe-candidate
           path: |
             src/AOC.ModernWarfare.HostProbe/bin/Release/net10.0/AOC.ModernWarfare.HostProbe.dll
             src/AOC.ModernWarfare.HostProbe/bin/Release/net10.0/AOC.ModernWarfare.Core.dll
@@ -131,7 +131,7 @@ jobs:
           file artifacts/native/libaoc_readonly_runtime.so
       - uses: actions/upload-artifact@v4
         with:
-          name: aoc-modern-warfare-0.3.23-android-arm64-native
+          name: aoc-modern-warfare-0.3.24-android-arm64-native
           path: artifacts/native/libaoc_readonly_runtime.so
           if-no-files-found: error
           retention-days: 7
@@ -146,13 +146,13 @@ jobs:
           python-version: "3.12"
       - uses: actions/download-artifact@v4
         with:
-          name: aoc-modern-warfare-0.3.23-hostprobe-candidate
+          name: aoc-modern-warfare-0.3.24-hostprobe-candidate
           path: artifacts/hostprobe
       - uses: actions/download-artifact@v4
         with:
-          name: aoc-modern-warfare-0.3.23-android-arm64-native
+          name: aoc-modern-warfare-0.3.24-android-arm64-native
           path: artifacts/native
-      - name: Package cache-stage-isolation modpack
+      - name: Package Android-private-cache modpack
         shell: bash
         run: |
           set -euo pipefail
@@ -160,12 +160,12 @@ jobs:
             --hostprobe artifacts/hostprobe/AOC.ModernWarfare.HostProbe.dll \
             --core artifacts/hostprobe/AOC.ModernWarfare.Core.dll \
             --native artifacts/native/libaoc_readonly_runtime.so \
-            --output build/AOC_ModernWarfare_0.3.23_CacheStageIsolation_Modpack.zip
+            --output build/AOC_ModernWarfare_0.3.24_AndroidPrivateCache_Modpack.zip
       - uses: actions/upload-artifact@v4
         with:
-          name: aoc-modern-warfare-0.3.23-cache-stage-isolation-modpack
+          name: aoc-modern-warfare-0.3.24-cache-stage-isolation-modpack
           path: |
-            build/AOC_ModernWarfare_0.3.23_CacheStageIsolation_Modpack.zip
-            build/AOC_ModernWarfare_0.3.23_CacheStageIsolation_Modpack.zip.sha256
+            build/AOC_ModernWarfare_0.3.24_CacheStageIsolation_Modpack.zip
+            build/AOC_ModernWarfare_0.3.24_CacheStageIsolation_Modpack.zip.sha256
           if-no-files-found: error
           retention-days: 7
