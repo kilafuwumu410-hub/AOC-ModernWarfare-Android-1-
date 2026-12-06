@@ -101,7 +101,7 @@ namespace AOC.ModernWarfare.HostProbe
                 info.Length + ". No Unity/native API or file write was used.";
         }
 
-        private void ReadUnityPrivateCachePathOnly()
+        private void ReadAndroidPrivateCachePathOnly()
         {
             if (string.IsNullOrEmpty(_sourceSidecarPath))
                 throw new InvalidOperationException("Stage 0 has not passed.");
