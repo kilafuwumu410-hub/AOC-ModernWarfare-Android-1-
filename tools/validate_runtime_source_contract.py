@@ -31,7 +31,7 @@ project = read("src/AOC.ModernWarfare.HostProbe/AOC.ModernWarfare.HostProbe.cspr
 cpp = read("native/aoc_readonly_runtime.cpp")
 header = read("native/aoc_readonly_runtime.h")
 workflow = read(".github/workflows/core-static-check.yml")
-packer = read("tools/package_candidate_modpack_0_3_22.py")
+packer = read("tools/package_candidate_modpack_0_3_23.py")
 
 checks["HostProbe version is 0.3.23"] = 'PluginVersion = "0.3.23.0"' in plugin
 checks["0.3.23 cache-stage overlay is present"] = "CACHE STAGE ISOLATION" in host and "private void OnGUI()" in host
@@ -47,10 +47,11 @@ checks["HostProbe has no P/Invoke imports"] = "DllImport" not in host
 checks["HostProbe project references Core assembly"] = 'ProjectReference Include="../AOC.ModernWarfare.Core/AOC.ModernWarfare.Core.csproj"' in project
 checks["plugin load marker explicitly reports no native load"] = "native_load=NOT_ATTEMPTED" in host
 checks["stage runner has exactly nine named gates"] = all(x in staged for x in ["CHECK PLUGIN FOLDER ONLY", "READ UNITY PRIVATE CACHE PATH", "COPY SIDECAR TO PRIVATE CACHE", "REGISTER DLL RESOLVER", "LOAD SIDECAR ONLY", "CHECK ABI AND BUILD ID", "PREFLIGHT libil2cpp SYMBOLS", "INITIALIZE READ-ONLY BRIDGE", "CHECK UNITY / IL2CPP THREAD"])
-checks["stage 0 only checks plugin directory and sidecar metadata"] = "ValidatePackagedSidecar(_pluginDirectory)" in staged and "ValidatePackagedSidecar" in bootstrap and "Application.temporaryCachePath" not in staged and "NativeLibrary" not in staged
+checks["stage 0 only checks plugin directory and sidecar metadata"] = "ValidatePackagedSidecar(_pluginDirectory)" in staged and "ValidatePackagedSidecar" in bootstrap
 checks["stage 1 only reads Unity private cache path"] = "ResolvePrivateCachePath()" in staged and "Application.temporaryCachePath" in bootstrap
 
-checks["stage 0 contains no Unity, NativeLibrary, resolver or native calls"] = "ValidatePackagedSidecar" in staged and all(x not in staged[staged.find("private void ValidatePluginFolderOnly"):staged.find("private void ReadUnityPrivateCachePathOnly")] for x in ["Application.", "NativeLibrary", "RegisterResolver", "DllImport"])
+stage0_body = staged[staged.find("private void ValidatePluginFolderOnly"):staged.find("private void ReadUnityPrivateCachePathOnly")]
+checks["stage 0 contains no Unity, NativeLibrary, resolver or native calls"] = bool(stage0_body) and all(x not in stage0_body for x in ["Application.", "NativeLibrary.", "RegisterResolver(", "SetDllImportResolver", "DllImport("])
 checks["cache path query is isolated from file writes"] = "Directory.CreateDirectory" not in bootstrap[bootstrap.find("public static string ResolvePrivateCachePath"):bootstrap.find("public static string CopySidecarToPrivateCache")]
 checks["sidecar file copy is isolated from resolver registration"] = "SetDllImportResolver" not in bootstrap[bootstrap.find("public static string CopySidecarToPrivateCache"):bootstrap.find("public static void RegisterResolver")]
 checks["resolver registration does not load a native library"] = "NativeLibrary.Load" not in bootstrap[bootstrap.find("public static void RegisterResolver"):bootstrap.find("public static IntPtr AcquireIl2CppHandle")]
@@ -66,7 +67,7 @@ checks["stage 5 checks ABI/build ID only"] = "case 5: CheckAbiAndBuildId()" in s
 checks["stage runner locks after first managed failure"] = "_faulted = true" in staged and "if (_faulted || Complete) return;" in staged
 checks["stage runner never automatically advances multiple steps"] = "RunNextStage()" in staged and "for (" not in staged and "while (" not in staged
 checks["staged runner does not read Nation, War or map fields"] = all(x not in staged for x in ["ReadInt32(", "ReadString(", "ReadObject(", "CaptureFromScene", "Nation.tiles", "WarBorder"])
-checks["native sidecar handle is intentionally retained"] = "_sidecarHandle = NativeLibrary.Load(path)" in staged and "NativeLibrary.Free" not in staged
+checks["native sidecar handle is intentionally retained"] = "_sidecarHandle = NativeLibrary.Load(_stagedSidecarPath)" in staged and "NativeLibrary.Free" not in staged
 checks["native bootstrap exposes private staged copy path"] = "StagedRuntimePath => _stagedRuntimePath" in bootstrap and "Application.temporaryCachePath" in bootstrap
 
 checks["native ABI declares a separate preflight function"] = "aoc_rt_preflight_il2cpp_v1" in header
