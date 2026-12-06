@@ -200,23 +200,6 @@ AOC_EXPORT int aoc_rt_capture_object_v1(void* object,const char* expected,std::u
  std::uint64_t token=g_next_token.fetch_add(1);if(token==0){g_api.gchandle_free(gc);return ERR_INTERNAL;}
  g_handles.emplace(token,HandleRecord{gc,expected});*token_out=token;return OK;
 }
-AOC_EXPORT int aoc_rt_mark_unity_main_thread_v1(){
- std::lock_guard<std::mutex> lock(g_mutex);ThreadScope thread;if(!thread)return thread.status;
- if(!g_api.is_vm_thread(thread.thread))return ERR_NOT_VM_THREAD;g_unity_main_thread=pthread_self();g_unity_main_thread_marked=true;return OK;
-}
-AOC_EXPORT int aoc_rt_shutdown_v1(){
- std::lock_guard<std::mutex> lock(g_mutex);if(!g_ready)return OK;
- {ThreadScope thread;if(!thread)return thread.status;for(const auto& item:g_handles)if(item.second.gc_handle)g_api.gchandle_free(item.second.gc_handle);g_handles.clear();}
- g_ready=false;g_unity_main_thread_marked=false;g_api=Api{};if(g_owns_library&&g_library)dlclose(g_library);g_library=nullptr;g_owns_library=false;return OK;
-}
-AOC_EXPORT int aoc_rt_capture_object_v1(void* object,const char* expected,std::uint64_t* token_out){
- if(!object||!expected||!token_out)return ERR_INVALID_ARGUMENT;std::lock_guard<std::mutex> lock(g_mutex);
- int main_status=require_unity_main_thread();if(main_status!=OK)return main_status;ThreadScope thread;if(!thread)return thread.status;
- std::uint32_t gc=g_api.gchandle_new(object,false);if(!gc)return ERR_INTERNAL;Object* stable=g_api.gchandle_get_target(gc);
- if(!stable||!object_matches(stable,expected)){g_api.gchandle_free(gc);return ERR_TYPE_MISMATCH;}
- std::uint64_t token=g_next_token.fetch_add(1);if(token==0){g_api.gchandle_free(gc);return ERR_INTERNAL;}
- g_handles.emplace(token,HandleRecord{gc,expected});*token_out=token;return OK;
-}
 AOC_EXPORT int aoc_rt_find_unique_scene_object_v1(const char* expected,std::uint64_t* token_out){
  if(!expected||!expected[0]||!token_out)return ERR_INVALID_ARGUMENT;std::lock_guard<std::mutex> lock(g_mutex);
  int main_status=require_unity_main_thread();if(main_status!=OK)return main_status;ThreadScope thread;if(!thread)return thread.status;
