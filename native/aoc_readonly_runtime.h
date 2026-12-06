@@ -34,6 +34,7 @@ enum AocReadonlyRuntimeStatus {
 // Sidecar identity handshake. The managed plugin refuses unknown ABI revisions.
 int aoc_rt_abi_version_v1(void);
 const char* aoc_rt_build_id_v1(void);
+int aoc_rt_preflight_il2cpp_v1(void); // dlopen + dlsym only; never calls IL2CPP API functions
 int aoc_rt_initialize_v1(void* existing_il2cpp_handle);
 int aoc_rt_mark_unity_main_thread_v1(void);
 int aoc_rt_shutdown_v1(void);
