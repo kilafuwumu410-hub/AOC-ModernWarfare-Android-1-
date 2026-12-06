@@ -129,3 +129,12 @@ This is a source / CI candidate until the 0.3.21 package passes on the target ph
 ### Definition of completion remains unchanged
 
 0.3.21 does not complete Gates 4–6. Actual dynamic manpower requires a verified live headcount source; real encirclement requires a validated supply/capital root and stable pocket tracking; attrition/elimination requires a verified, reversible game-side API or hook. Those steps cannot be honestly marked complete from static metadata or synthetic tests.
+
+
+## 0.3.22 staged native diagnostic gate
+
+0.3.21 crashed after the user pressed its one-shot native diagnostic button. The user disabled it and restored the 0.3.19 baseline successfully. The exact fault stage is unknown.
+
+0.3.22 replaces that one-shot path with six individually triggered gates: private cache preparation, sidecar load, ABI/build identity, libil2cpp dlopen+dlsym preflight without calling IL2CPP functions, read-only bridge initialization, and VM-thread check. No scene object or gameplay data is read in this version.
+
+The next gate after 0.3.22 is still not dynamic manpower. It must be a separate scene-root discovery probe, and must only be designed after the user confirms all six current gates pass on the target phone.
