@@ -47,7 +47,7 @@ def main() -> int:
             "packageName": "com.JoySparkGames.AgesofConflict",
             "createdAt": int(time.time() * 1000),
             "modCount": 2,
-            "version": "0.3.22-manual-live-diagnostic",
+            "version": "0.3.22-staged-native-diagnostic",
             "description": (
                 "Opt-in read-only live diagnostic for Ages of Conflict 4.5.2 ARM64. "
                 "Native loading is OFF until the user presses the in-game button. "
@@ -63,7 +63,7 @@ def main() -> int:
             json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
         )
         (pack / "README_CN.txt").write_text(
-            "AOC Modern Warfare 0.3.22 手动实时诊断候选版\n"
+            "AOC Modern Warfare 0.3.22 分阶段原生诊断候选版\n"
             "目标：Ages of Conflict 4.5.2 / Unity 6000.3.8f1 / Android ARM64。\n"
             "重要：插件启动时不加载原生库。诊断按六个阶段分开执行，每次点击只推进一个阶段。\n"
             "阶段依次为：私有缓存准备、加载 sidecar、ABI/Build ID 检查、libil2cpp 导出符号预检、只读桥初始化、线程检查。\n"
@@ -114,9 +114,9 @@ def main() -> int:
     args.output.with_suffix(args.output.suffix + ".sha256").write_text(
         f"{digest}  {args.output.name}\n", encoding="ascii"
     )
-    print(f"Created manual live diagnostic modpack: {args.output} ({args.output.stat().st_size} bytes)")
+    print(f"Created staged native diagnostic modpack: {args.output} ({args.output.stat().st_size} bytes)")
     print(f"SHA-256 {digest}")
-    print("PASS: HostProbe + Core + ARM64 read-only sidecar; manual native activation only")
+    print("PASS: HostProbe + Core + ARM64 read-only sidecar; staged manual native activation only")
     return 0
 
 
