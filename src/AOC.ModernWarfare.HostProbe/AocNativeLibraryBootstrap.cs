@@ -44,7 +44,7 @@ namespace AOC.ModernWarfare.HostProbe
         }
 
         // Stage 1: resolve the target package's existing Android app-private cache directory.
-        // This avoids UnityEngine.Application.temporaryCachePath and performs no writes.
+        // Uses only managed Android app-private filesystem paths and performs no writes.
         public static string ResolveAndroidPrivateCacheDirectory()
         {
             const string packageName = "com.JoySparkGames.AgesofConflict";
