@@ -104,7 +104,7 @@ def main() -> int:
             raise RuntimeError(f"Unexpected managed assembly list: {dlls}")
         manifest_path = "AOC_ModernWarfare_0.3.23/modpack.json"
         manifest = json.loads(check.read(manifest_path).decode("utf-8"))
-        if manifest.get("version") != "0.3.23-staged-native-diagnostic" or manifest.get("modCount") != 2:
+        if manifest.get("version") != "0.3.23-cache-stage-isolation" or manifest.get("modCount") != 2:
             raise RuntimeError("Unexpected 0.3.23 manifest metadata")
         native_member = "AOC_ModernWarfare_0.3.23/plugins/libaoc_readonly_runtime.so"
         if check.getinfo(native_member).file_size < 4096:
