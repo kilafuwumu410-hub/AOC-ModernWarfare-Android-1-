@@ -33,7 +33,7 @@ namespace AOC.ModernWarfare.HostProbe
         private static readonly string[] StageNames =
         {
             "CHECK PLUGIN FOLDER ONLY",
-            "READ UNITY PRIVATE CACHE PATH",
+            "RESOLVE ANDROID PRIVATE CACHE",
             "COPY SIDECAR TO PRIVATE CACHE",
             "REGISTER DLL RESOLVER",
             "LOAD SIDECAR ONLY",
@@ -69,7 +69,7 @@ namespace AOC.ModernWarfare.HostProbe
                 switch (stage)
                 {
                     case 0: ValidatePluginFolderOnly(); break;
-                    case 1: ReadUnityPrivateCachePathOnly(); break;
+                    case 1: ReadAndroidPrivateCachePathOnly(); break;
                     case 2: CopySidecarOnly(); break;
                     case 3: RegisterResolverOnly(); break;
                     case 4: LoadSidecarOnly(); break;
@@ -105,8 +105,8 @@ namespace AOC.ModernWarfare.HostProbe
         {
             if (string.IsNullOrEmpty(_sourceSidecarPath))
                 throw new InvalidOperationException("Stage 0 has not passed.");
-            _privateCachePath = AocNativeLibraryBootstrap.ResolvePrivateCachePath();
-            Details = "Unity private cache path read and validated: " + _privateCachePath +
+            _privateCachePath = AocNativeLibraryBootstrap.ResolveAndroidPrivateCacheDirectory();
+            Details = "Android app-private cache directory found (no Unity API / no Java bridge / no writes): " + _privateCachePath +
                 ". No directory/file was created or modified.";
         }
 
@@ -150,7 +150,7 @@ namespace AOC.ModernWarfare.HostProbe
             IntPtr buildPtrValue = _getBuildId();
             string buildId = buildPtrValue == IntPtr.Zero ? "unknown" :
                 (Marshal.PtrToStringAnsi(buildPtrValue) ?? "unknown");
-            const string prefix = "AOCMW-0.3.23;abi=1;package=com.JoySparkGames.AgesofConflict;game=4.5.2;unity=6000.3.8f1;metadata=39;target=";
+            const string prefix = "AOCMW-0.3.24;abi=1;package=com.JoySparkGames.AgesofConflict;game=4.5.2;unity=6000.3.8f1;metadata=39;target=";
             if (abi != 1) throw new NotSupportedException("Unexpected sidecar ABI: " + abi);
             if (!buildId.StartsWith(prefix, StringComparison.Ordinal) ||
                 !buildId.EndsWith("arm64-v8a", StringComparison.Ordinal))
