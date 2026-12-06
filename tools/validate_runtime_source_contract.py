@@ -34,7 +34,7 @@ workflow = read(".github/workflows/core-static-check.yml")
 packer = read("tools/package_candidate_modpack_0_3_23.py")
 
 checks["HostProbe version is 0.3.24"] = 'PluginVersion = "0.3.24.0"' in plugin
-checks["0.3.24 cache-stage overlay is present"] = "CACHE STAGE ISOLATION" in host and "private void OnGUI()" in host
+checks["0.3.24 cache-stage overlay is present"] = "ANDROID PRIVATE CACHE" in host and "private void OnGUI()" in host
 checks["Unity GUI remains reflection-resolved"] = "UnityEngine.IMGUIModule" in host and "ResolveGuiMethods" in host
 checks["one stage is invoked per button press"] = "RunNextStage();" in host and "RUN STAGE 0" in host
 checks["managed Load/Awake/Update never loads native sidecar"] = (
@@ -50,7 +50,7 @@ checks["stage runner has exactly nine named gates"] = all(x in staged for x in [
 checks["stage 0 only checks plugin directory and sidecar metadata"] = "ValidatePackagedSidecar(_pluginDirectory)" in staged and "ValidatePackagedSidecar" in bootstrap
 checks["stage 1 resolves Android private cache without Unity API"] = "ResolveAndroidPrivateCacheDirectory()" in staged and "ResolveAndroidPrivateCacheDirectory" in bootstrap and "Application.temporaryCachePath" not in bootstrap and "using UnityEngine;" not in bootstrap
 
-stage0_body = staged[staged.find("private void ValidatePluginFolderOnly"):staged.find("private void ReadUnityPrivateCachePathOnly")]
+stage0_body = staged[staged.find("private void ValidatePluginFolderOnly"):staged.find("private void ReadAndroidPrivateCachePathOnly")]
 checks["stage 0 contains no Unity, NativeLibrary, resolver or native calls"] = bool(stage0_body) and all(x not in stage0_body for x in ["Application.", "NativeLibrary.", "RegisterResolver(", "SetDllImportResolver", "DllImport("])
 checks["Android cache lookup does not create or write files"] = "Directory.CreateDirectory" not in bootstrap[bootstrap.find("public static string ResolveAndroidPrivateCacheDirectory"):bootstrap.find("public static string CopySidecarToPrivateCache")] and "File.Copy(" not in bootstrap[bootstrap.find("public static string ResolveAndroidPrivateCacheDirectory"):bootstrap.find("public static string CopySidecarToPrivateCache")]
 checks["sidecar file copy is isolated from resolver registration"] = "SetDllImportResolver" not in bootstrap[bootstrap.find("public static string CopySidecarToPrivateCache"):bootstrap.find("public static void RegisterResolver")]
